@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라르마이 · 오늘의 한 편</title>
+<meta name="description" content="감정디톡스와 한 문장의 발견, 그리고 라르마이의 작업실">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600&family=Noto+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#161616; --sub:#6b6b6b; --faint:#a3a3a3;
+    --paper:#faf9f6; --card:#ffffff; --line:#e7e4de; --accent:#1f1f1f;
+    --serif:'Noto Serif KR',Georgia,serif; --sans:'Noto Sans KR',-apple-system,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.7;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:880px;margin:0 auto;padding:0 1.5rem}
+
+  /* 머리 */
+  header{padding:4.5rem 0 2.5rem;text-align:center}
+  .mark{font-family:var(--serif);font-size:13px;letter-spacing:.35em;color:var(--sub)}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(30px,5vw,42px);letter-spacing:-.01em;margin:.6rem 0 .4rem}
+  .tagline{color:var(--sub);font-size:15px}
+  .today{margin-top:1.2rem;font-size:13px;color:var(--faint)}
+  nav{position:sticky;top:0;z-index:10;background:rgba(250,249,246,.92);backdrop-filter:blur(6px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;gap:1.4rem;justify-content:center;flex-wrap:wrap;padding:.8rem 1.5rem}
+  nav a{text-decoration:none;font-size:14px;color:var(--sub)}
+  nav a:hover{color:var(--ink)}
+
+  /* 섹션 */
+  section{padding:3.5rem 0;border-bottom:1px solid var(--line)}
+  section:last-of-type{border-bottom:none}
+  .eyebrow{font-size:12px;letter-spacing:.2em;color:var(--faint);text-transform:uppercase}
+  h2{font-family:var(--serif);font-weight:600;font-size:24px;margin:.3rem 0 1.4rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.5rem}
+  .note{font-size:12px;color:var(--faint);margin-top:.9rem}
+  .tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--sub);margin-right:4px}
+  .tag.ing{border-color:#1f1f1f;color:#1f1f1f}
+
+  /* 오늘의 글 */
+  .reading{padding:2rem 2rem 1.6rem}
+  .reading .book{font-size:13px;color:var(--sub)}
+  .reading h3{font-family:var(--serif);font-weight:600;font-size:21px;margin:.4rem 0 .9rem}
+  .reading blockquote{font-family:var(--serif);font-size:17px;line-height:1.95;color:#2b2b2b;white-space:pre-line}
+  .reading .meta{display:flex;justify-content:space-between;align-items:center;margin-top:1.3rem;gap:.5rem;flex-wrap:wrap}
+  .btn{font-family:inherit;font-size:13px;padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+  .btn:hover{border-color:var(--ink)}
+  .btn.dark{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  /* 소감 */
+  .comments{margin-top:1.2rem;border-top:1px dashed var(--line);padding-top:1rem;display:none}
+  .comments.open{display:block}
+  .comments ul{list-style:none;margin-bottom:.8rem}
+  .comments li{font-size:14px;padding:.5rem 0;border-bottom:1px solid #f1efea}
+  .comments li small{color:var(--faint);margin-left:.4rem}
+  .comments form{display:flex;gap:.5rem}
+  .comments input{flex:1;font-family:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+
+  /* 목록 */
+  .list a{display:block;text-decoration:none;padding:.75rem 0;border-bottom:1px solid #f1efea}
+  .list a:last-child{border-bottom:none}
+  .list a:hover .t{text-decoration:underline}
+  .list .t{font-size:15px}
+  .list .d{font-size:12px;color:var(--faint)}
+  .app h3,.card h3{font-size:16px;font-weight:500;margin-bottom:.35rem}
+  .card p{font-size:14px;color:var(--sub)}
+  .app .icon{font-size:26px;margin-bottom:.6rem}
+
+  footer{text-align:center;padding:3rem 0 4rem;font-size:13px;color:var(--faint)}
+  footer a{color:var(--sub)}
+  @media(max-width:560px){header{padding:3rem 0 2rem}.reading{padding:1.5rem}.reading blockquote{font-size:16px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="mark">LARMAI</div>
+    <h1>라르마이의 서재</h1>
+    <p class="tagline">침착하게, 우아하게. 오늘 하루를 여는 한 편의 글.</p>
+    <p class="today" id="today"></p>
+  </div>
+</header>
+
+<nav>
+  <div class="wrap">
+    <a href="#books">오늘의 글</a>
+    <a href="#writing">블로그·브런치</a>
+    <a href="#study">클로드 스터디</a>
+    <a href="#apps">앱</a>
+    <a href="#diary">일기장</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- 1·2. 책 두 권: 날짜 기준으로 하루 한 편 -->
+  <section id="books">
+    <div class="eyebrow">Today's Reading</div>
+    <h2>오늘의 글</h2>
+    <div class="grid" id="readings"></div>
+    <p class="note">※ 지금 보이는 글은 자리 채움용 예시입니다. 원고를 받으면 실제 글로 바꿉니다. 소감은 아직 이 브라우저에만 저장됩니다.</p>
+  </section>
+
+  <!-- 3. 블로그·브런치 -->
+  <section id="writing">
+    <div class="eyebrow">Writing</div>
+    <h2>블로그 · 브런치</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>블로그</h3>
+        <div class="list" id="blogList"></div>
+      </div>
+      <div class="card">
+        <h3>브런치</h3>
+        <div class="list" id="brunchList"></div>
+      </div>
+    </div>
+    <p class="note">※ 주소를 알려주시면 실제 글 링크로 연결합니다.</p>
+  </section>
+
+  <!-- 4. 클로드 스터디 + 진행 프로젝트 -->
+  <section id="study">
+    <div class="eyebrow">Study & Projects</div>
+    <h2>클로드 스터디와 진행 중인 프로젝트</h2>
+    <div class="grid">
+      <div class="card">
+        <div class="eyebrow" style="margin-bottom:.5rem">오늘의 스터디 노트</div>
+        <h3 id="studyTitle"></h3>
+        <p id="studyBody"></p>
+      </div>
+      <div class="card">
+        <div class="eyebrow" style="margin-bottom:.5rem">진행 중</div>
+        <div class="list" id="projectList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 앱 소개 -->
+  <section id="apps">
+    <div class="eyebrow">Apps</div>
+    <h2>내가 만든 앱</h2>
+    <div class="grid" id="appList"></div>
+  </section>
+
+  <!-- 6. 일기장 -->
+  <section id="diary">
+    <div class="eyebrow">Diary</div>
+    <h2>일기장</h2>
+    <div class="card">
+      <h3>공개한 일기</h3>
+      <div class="list" id="diaryList"></div>
+      <p class="note">※ 어디서나 쓰고, 고른 것만 공개하는 일기장은 다음 단계에서 만듭니다.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>© <span id="year"></span> 라르마이 · <a href="index%20(1).html">나의 대시보드</a></p>
+</footer>
+
+<script>
+/* ───────── 내용 (여기만 고치면 화면이 바뀝니다) ───────── */
+const BOOKS = [
+  { book: '감정디톡스', pieces: [
+    { title: '(예시) 감정에게 이름을 붙이는 일', text: '화가 났다고 말하기 전에,\n그 화의 이름을 먼저 불러본다.\n이름을 얻은 감정은 조용해진다.' },
+    { title: '(예시) 비우는 연습', text: '마음도 방과 같아서\n가끔은 창을 열어야 한다.\n오늘은 하나만 내려놓자.' },
+    { title: '(예시) 침착함의 근육', text: '침착함은 타고나는 성격이 아니라\n매일 조금씩 기르는 근육이다.' }
+  ]},
+  { book: '한 문장의 발견', pieces: [
+    { title: '(예시) 문장 하나가 하루를 바꾼다', text: '좋은 문장은 길을 알려주지 않는다.\n다만 걸어갈 용기를 준다.' },
+    { title: '(예시) 밑줄의 힘', text: '밑줄 그은 한 줄이\n그 책 전체보다 오래 남는다.' },
+    { title: '(예시) 쓰는 사람의 아침', text: '한 문장을 쓰는 아침은\n하루 전체를 다르게 시작하게 한다.' }
+  ]}
+];
+
+const BLOG = [   // { title, url, date }
+  { title: '(예시) 블로그 글 제목', url: '#', date: '주소를 알려주세요' }
+];
+const BRUNCH = [
+  { title: '(예시) 브런치 글 제목', url: '#', date: '주소를 알려주세요' }
+];
+
+const STUDY = [
+  { title: '(예시) 바이브 코딩이란', body: '원하는 것을 말로 설명하고, AI와 함께 고쳐가며 만드는 방식.' },
+  { title: '(예시) 좋은 지시문의 조건', body: '목적, 맥락, 원하는 결과물의 모양을 분명히 말한다.' },
+  { title: '(예시) 검증하는 습관', body: 'AI가 만든 결과는 직접 열어보고, 숫자는 한 번 더 확인한다.' }
+];
+
+const PROJECTS = [   // status: ing | wait | done
+  { name: '라르마이 홈페이지', desc: '지금 보고 계신 이 사이트', status: 'ing' },
+  { name: '굴착공사정보지원센터 페이지', desc: '업무용 정보 페이지', status: 'ing' },
+  { name: '여행 영어 카드 상자', desc: '여행 영어 학습 앱', status: 'ing' }
+];
+
+const APPS = [
+  { icon: '🧳', name: '여행 영어 카드 상자', desc: '여행에서 바로 쓰는 영어 표현을 카드로 익힙니다.', url: '#' },
+  { icon: '🗺️', name: '굴착공사 지도 대시보드', desc: '굴착공사 정보를 지도에서 한눈에 봅니다.', url: '#' },
+  { icon: '📋', name: '나의 대시보드', desc: '프로젝트, 할 일, 명언을 한 화면에서.', url: 'index%20(1).html' }
+];
+
+const DIARY = [
+  { title: '(예시) 공개한 첫 일기', url: '#', date: '준비 중' }
+];
+
+/* ───────── 동작 ───────── */
+const $ = id => document.getElementById(id);
+const now = new Date();
+const dayNo = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000) + now.getFullYear() * 400;
+const pick = (arr, salt = 0) => arr[(dayNo + salt) % arr.length];   // 날짜가 같으면 같은 글
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+$('today').textContent = now.toLocaleDateString('ko-KR', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
+$('year').textContent = now.getFullYear();
+
+/* 책: 하루 한 편 + 소감 */
+const shownIdx = BOOKS.map((b, i) => (dayNo + i * 7) % b.pieces.length);
+function renderReadings() {
+  $('readings').innerHTML = BOOKS.map((b, i) => {
+    const p = b.pieces[shownIdx[i]];
+    const key = keyOf(i);
+    const list = JSON.parse(localStorage.getItem(key) || '[]');
+    return `<article class="card reading">
+      <div class="book">『${esc(b.book)}』</div>
+      <h3>${esc(p.title)}</h3>
+      <blockquote>${esc(p.text)}</blockquote>
+      <div class="meta">
+        <button class="btn" onclick="another(${i})">다른 글 보기</button>
+        <button class="btn dark" onclick="this.closest('.reading').querySelector('.comments').classList.toggle('open')">소감 남기기 (${list.length})</button>
+      </div>
+      <div class="comments">
+        <ul>${list.map(c => `<li>${esc(c.t)}<small>${esc(c.d)}</small></li>`).join('') || '<li style="color:#a3a3a3">첫 소감을 남겨주세요.</li>'}</ul>
+        <form onsubmit="addComment(event, ${i})">
+          <input name="c" placeholder="한 줄 소감" maxlength="300" required>
+          <button class="btn dark">남기기</button>
+        </form>
+      </div>
+    </article>`;
+  }).join('');
+}
+function another(i) { shownIdx[i] = (shownIdx[i] + 1) % BOOKS[i].pieces.length; renderReadings(); }
+const keyOf = i => 'cmt:' + BOOKS[i].book + ':' + BOOKS[i].pieces[shownIdx[i]].title;
+function addComment(e, i) {
+  e.preventDefault();
+  const key = keyOf(i);
+  const list = JSON.parse(localStorage.getItem(key) || '[]');
+  list.push({ t: e.target.c.value.trim(), d: new Date().toLocaleDateString('ko-KR') });
+  localStorage.setItem(key, JSON.stringify(list));
+  renderReadings();
+}
+renderReadings();
+
+/* 링크 목록 */
+const linkList = (arr) => arr.map(a => `<a href="${esc(a.url)}" target="${a.url.startsWith('http') ? '_blank' : '_self'}" rel="noopener"><div class="t">${esc(a.title)}</div><div class="d">${esc(a.date || '')}</div></a>`).join('');
+$('blogList').innerHTML = linkList(BLOG);
+$('brunchList').innerHTML = linkList(BRUNCH);
+$('diaryList').innerHTML = linkList(DIARY);
+
+/* 스터디·프로젝트 */
+const s = pick(STUDY, 3);
+$('studyTitle').textContent = s.title;
+$('studyBody').textContent = s.body;
+const label = { ing: '진행 중', wait: '대기', done: '완료' };
+$('projectList').innerHTML = PROJECTS.map(p => `<a><div class="t">${esc(p.name)} <span class="tag ${p.status}">${label[p.status]}</span></div><div class="d">${esc(p.desc)}</div></a>`).join('');
+
+/* 앱 */
+$('appList').innerHTML = APPS.map(a => `<a class="card app" href="${esc(a.url)}" style="text-decoration:none"><div class="icon">${a.icon}</div><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p></a>`).join('');
+</script>
+</body>
+</html>
