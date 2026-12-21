@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘의 한 편 · 라르마이</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#111; --muted:#777; --line:#e5e5e5; --bg:#fafaf8; --card:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:'Noto Sans KR',sans-serif; line-height:1.7; }
+  header { text-align:center; padding:56px 20px 24px; }
+  header h1 { font-family:'Nanum Myeongjo',serif; font-size:2rem; margin:0; letter-spacing:.04em; }
+  header p { color:var(--muted); margin:6px 0 0; font-size:.95rem; }
+  main { max-width:720px; margin:0 auto; padding:0 20px 80px; }
+  .tabs { display:flex; justify-content:center; gap:8px; margin-bottom:28px; }
+  .tabs button { border:1px solid var(--ink); background:transparent; padding:8px 18px; border-radius:999px; cursor:pointer; font:inherit; }
+  .tabs button.on { background:var(--ink); color:#fff; }
+  article { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:40px 36px; }
+  .meta { color:var(--muted); font-size:.85rem; letter-spacing:.05em; }
+  article h2 { font-family:'Nanum Myeongjo',serif; font-size:1.6rem; margin:8px 0 20px; }
+  blockquote { font-family:'Nanum Myeongjo',serif; font-size:1.3rem; border-left:3px solid var(--ink); margin:0 0 24px; padding:4px 0 4px 18px; }
+  blockquote cite { display:block; font-size:.85rem; color:var(--muted); font-style:normal; margin-top:6px; font-family:'Noto Sans KR',sans-serif; }
+  .body p { margin:0 0 1.1em; font-family:'Nanum Myeongjo',serif; font-size:1.08rem; }
+  .body p.callout { background:var(--bg); border-radius:10px; padding:14px 18px; font-family:'Noto Sans KR',sans-serif; font-size:.98rem; }
+  .body p.callout strong { display:block; font-weight:500; margin-bottom:4px; }
+  .credit { margin-top:28px; padding-top:14px; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
+  .credit a { color:var(--ink); }
+  .actions { display:flex; justify-content:space-between; margin-top:24px; font-size:.85rem; }
+  .actions button { background:none; border:none; color:var(--muted); cursor:pointer; font:inherit; text-decoration:underline; }
+  section.comments { margin-top:36px; }
+  section.comments h3 { font-size:1rem; font-weight:500; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  .c { padding:14px 0; border-bottom:1px solid var(--line); }
+  .c b { font-weight:500; } .c time { color:var(--muted); font-size:.8rem; margin-left:8px; }
+  .c p { margin:4px 0 0; white-space:pre-wrap; }
+  form { margin-top:20px; display:grid; gap:10px; }
+  input, textarea { font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  textarea { min-height:96px; resize:vertical; }
+  form button { justify-self:end; background:var(--ink); color:#fff; border:none; padding:10px 22px; border-radius:8px; cursor:pointer; font:inherit; }
+  .note { color:var(--muted); font-size:.8rem; }
+  @media (max-width:560px){ article{ padding:28px 20px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>오늘의 한 편</h1>
+  <p id="today"></p>
+</header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <article id="post"></article>
+  <section class="comments">
+    <h3>소감과 댓글 <span id="count"></span></h3>
+    <div id="list"></div>
+    <form id="form">
+      <input id="name" maxlength="30" placeholder="이름 (닉네임)" required>
+      <textarea id="body" maxlength="1000" placeholder="이 글을 읽고 떠오른 생각을 남겨 주세요." required></textarea>
+      <button type="submit">남기기</button>
+      <span class="note" id="mode"></span>
+    </form>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ── 설정: Supabase 프로젝트를 만든 뒤 두 값을 채우면 댓글이 모두에게 공유됩니다.
+//    비워 두면 이 브라우저에만 저장되는 체험 모드로 동작합니다.
+const SUPABASE_URL = '';
+const SUPABASE_ANON_KEY = '';
+
+const sb = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// 한국 날짜 기준(YYYY-MM-DD) — 하루 동안 같은 글이 보이고 자정에 바뀝니다.
+const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul' }).format(new Date());
+function hash(s){ let h = 2166136261; for (const ch of s){ h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+let data, bookIdx = 0, offset = 0, current;
+
+async function init(){
+  $('today').textContent = todayKey.replace(/-/g, '. ') + '.';
+  data = await (await fetch('posts.json', { cache:'no-cache' })).json();
+  $('tabs').innerHTML = data.books.map((b,i) => `<button data-i="${i}">${esc(b.title)}</button>`).join('');
+  $('tabs').hidden = data.books.length < 2;
+  $('tabs').onclick = e => { const i = e.target.dataset.i; if (i !== undefined){ bookIdx = +i; offset = 0; render(); } };
+  $('mode').textContent = sb ? '' : '체험 모드: 댓글이 이 브라우저에만 저장됩니다.';
+  render();
+}
+
+function render(){
+  const book = data.books[bookIdx];
+  [...$('tabs').children].forEach((b,i) => b.classList.toggle('on', i === bookIdx));
+  const n = book.posts.length;
+  const idx = (hash(todayKey + book.id) + offset) % n;
+  current = book.posts[idx];
+  const paras = current.body.split(/\n\s*\n/).map(p => {
+    const m = p.match(/^(💡 (?:Insight|생각해볼까요\?)|🎯 (?:Action|실천 한 가지))\s*/);
+    if (m) return `<p class="callout"><strong>${esc(m[1])}</strong>${esc(p.slice(m[0].length))}</p>`;
+    return `<p>${esc(p).replace(/\n/g,'<br>')}</p>`;
+  }).join('');
+  $('post').innerHTML = `
+    <div class="meta">${esc(book.title)}${current.chapter ? ' · ' + esc(current.chapter) : ''}</div>
+    <h2>${esc(current.title)}</h2>
+    ${current.quote ? `<blockquote>${esc(current.quote)}${current.source ? `<cite>— ${esc(current.source)}</cite>` : ''}</blockquote>` : ''}
+    <div class="body">${paras}</div>
+    <p class="credit">출처: 라르마이, 『${esc(book.title)}』${book.publisher ? ', ' + esc(book.publisher) : ''} · 책의 일부를 소개합니다.${book.link ? ` <a href="${esc(book.link)}" target="_blank" rel="noopener">책 보러 가기</a>` : ''}</p>
+    <div class="actions">
+      <span class="meta">${idx + 1} / ${n}</span>
+      <button id="another">다른 글 보기</button>
+    </div>`;
+  $('another').onclick = () => { offset = (offset + 1) % n; render(); };
+  loadComments();
+}
+
+async function loadComments(){
+  let rows;
+  if (sb){
+    const { data:r, error } = await sb.from('comments').select('name,body,created_at').eq('post_id', current.id).order('created_at');
+    rows = error ? [] : r;
+  } else {
+    rows = JSON.parse(localStorage.getItem('c:' + current.id) || '[]');
+  }
+  $('count').textContent = rows.length ? `(${rows.length})` : '';
+  $('list').innerHTML = rows.length ? rows.map(c => `
+    <div class="c"><b>${esc(c.name)}</b><time>${new Date(c.created_at).toLocaleDateString('ko-KR')}</time><p>${esc(c.body)}</p></div>`).join('')
+    : '<p class="note">첫 소감을 남겨 주세요.</p>';
+}
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const row = { post_id: current.id, name: $('name').value.trim(), body: $('body').value.trim() };
+  if (!row.name || !row.body) return;
+  const btn = e.submitter; btn.disabled = true;
+  if (sb){
+    const { error } = await sb.from('comments').insert(row);
+    if (error){ alert('저장하지 못했습니다: ' + error.message); btn.disabled = false; return; }
+  } else {
+    const key = 'c:' + current.id, list = JSON.parse(localStorage.getItem(key) || '[]');
+    list.push({ ...row, created_at: new Date().toISOString() });
+    localStorage.setItem(key, JSON.stringify(list));
+  }
+  localStorage.setItem('commentName', row.name);
+  $('body').value = ''; btn.disabled = false;
+  loadComments();
+};
+$('name').value = localStorage.getItem('commentName') || '';
+
+init();
+</script>
+</body>
+</html>
