@@ -104,6 +104,12 @@ async function logout() { await sb.auth.signOut(); }
 
 function applyAuth(session) {
   user = session?.user || null;
+  // 스터디 자료실에서 로그인 링크를 받았다면(1시간 이내) 자료실로 돌려보냅니다.
+  const after = user && JSON.parse(localStorage.getItem('afterLogin') || 'null');
+  if (after) {
+    localStorage.removeItem('afterLogin');
+    if (after.to === 'study' && Date.now() - after.at < 3600000) return location.replace('../study/');
+  }
   $('login').classList.toggle('hidden', !!user);
   $('editor').classList.toggle('hidden', !user);
   document.querySelector('[data-v=mine]').classList.toggle('hidden', !user);

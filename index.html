@@ -126,9 +126,10 @@
     <h2>클로드 스터디와 진행 중인 프로젝트</h2>
     <div class="grid">
       <div class="card">
-        <div class="eyebrow" style="margin-bottom:.5rem">오늘의 스터디 노트</div>
-        <h3 id="studyTitle"></h3>
-        <p id="studyBody"></p>
+        <div class="eyebrow" style="margin-bottom:.5rem">나만 보기</div>
+        <h3>클로드 스터디 자료실</h3>
+        <p>주인이 로그인하면 자료와 오늘의 한 쪽이 열립니다.</p>
+        <p style="margin-top:1rem"><a class="btn dark" href="study/">자료실 열기 →</a></p>
       </div>
       <div class="card">
         <div class="eyebrow" style="margin-bottom:.5rem">진행 중</div>
@@ -170,12 +171,6 @@ const BRUNCH = [
   { title: '[브런치] 라르마이 바로가기', url: 'https://brunch.co.kr/@transform7735', date: 'brunch.co.kr/@transform7735' }
 ];
 
-const STUDY = [
-  { title: '(예시) 바이브 코딩이란', body: '원하는 것을 말로 설명하고, AI와 함께 고쳐가며 만드는 방식.' },
-  { title: '(예시) 좋은 지시문의 조건', body: '목적, 맥락, 원하는 결과물의 모양을 분명히 말한다.' },
-  { title: '(예시) 검증하는 습관', body: 'AI가 만든 결과는 직접 열어보고, 숫자는 한 번 더 확인한다.' }
-];
-
 const PROJECTS = [   // status: ing | wait | done
   { name: '라르마이 홈페이지', desc: '지금 보고 계신 이 사이트', status: 'ing' },
   { name: '굴착공사정보지원센터 페이지', desc: '업무용 정보 페이지', status: 'ing' },
@@ -192,8 +187,6 @@ const APPS = [
 /* ───────── 동작 ───────── */
 const $ = id => document.getElementById(id);
 const now = new Date();
-const dayNo = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000) + now.getFullYear() * 400;
-const pick = (arr, salt = 0) => arr[(dayNo + salt) % arr.length];   // 날짜가 같으면 같은 글
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 $('today').textContent = now.toLocaleDateString('ko-KR', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
@@ -248,10 +241,7 @@ fetch(`${SB_URL}/rest/v1/diary_entries?select=id,title,entry_date&is_public=eq.t
   })
   .catch(() => { $('diaryList').innerHTML = '<p class="note">일기를 불러오지 못했습니다.</p>'; });
 
-/* 스터디·프로젝트 */
-const s = pick(STUDY, 3);
-$('studyTitle').textContent = s.title;
-$('studyBody').textContent = s.body;
+/* 프로젝트 */
 const label = { ing: '진행 중', wait: '대기', done: '완료' };
 $('projectList').innerHTML = PROJECTS.map(p => `<a><div class="t">${esc(p.name)} <span class="tag ${p.status}">${label[p.status]}</span></div><div class="d">${esc(p.desc)}</div></a>`).join('');
 
