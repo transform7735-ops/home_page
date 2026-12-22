@@ -151,7 +151,7 @@
     <div class="card">
       <h3>공개한 일기</h3>
       <div class="list" id="diaryList"></div>
-      <p class="note">※ 어디서나 쓰고, 고른 것만 공개하는 일기장은 다음 단계에서 만듭니다.</p>
+      <p style="margin-top:1rem"><a class="btn dark" href="diary/">일기장 열기 →</a></p>
     </div>
   </section>
 
@@ -188,9 +188,6 @@ const APPS = [
   { icon: '📋', name: '나의 대시보드', desc: '프로젝트, 할 일, 명언을 한 화면에서.', url: 'index%20(1).html' }
 ];
 
-const DIARY = [
-  { title: '(예시) 공개한 첫 일기', url: '#', date: '준비 중' }
-];
 
 /* ───────── 동작 ───────── */
 const $ = id => document.getElementById(id);
@@ -238,7 +235,18 @@ fetch('books/posts.json', { cache: 'no-cache' })
 const linkList = (arr) => arr.map(a => `<a href="${esc(a.url)}" target="${a.url.startsWith('http') ? '_blank' : '_self'}" rel="noopener"><div class="t">${esc(a.title)}</div><div class="d">${esc(a.date || '')}</div></a>`).join('');
 $('blogList').innerHTML = linkList(BLOG);
 $('brunchList').innerHTML = linkList(BRUNCH);
-$('diaryList').innerHTML = linkList(DIARY);
+/* 일기장: 공개한 일기 최근 5편 (diary/ 와 같은 Supabase) */
+const SB_URL = 'https://qhvkidvavuanncpbdsms.supabase.co';
+const SB_KEY = 'sb_publishable_he4sAb-KDjtrCnz6_KUfnw_qPGvuKXw'; // 공개용 키
+fetch(`${SB_URL}/rest/v1/diary_entries?select=id,title,entry_date&is_public=eq.true&order=entry_date.desc,created_at.desc&limit=5`,
+      { headers: { apikey: SB_KEY } })
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(rows => {
+    $('diaryList').innerHTML = rows.length
+      ? linkList(rows.map(r => ({ title: r.title || '(제목 없음)', url: 'diary/#e-' + r.id, date: r.entry_date })))
+      : '<p class="note">아직 공개한 일기가 없습니다.</p>';
+  })
+  .catch(() => { $('diaryList').innerHTML = '<p class="note">일기를 불러오지 못했습니다.</p>'; });
 
 /* 스터디·프로젝트 */
 const s = pick(STUDY, 3);

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>라르마이의 일기장</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --ink:#111; --muted:#777; --line:#e5e5e5; --bg:#fafaf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:"Noto Serif KR","Nanum Myeongjo",Georgia,serif; line-height:1.75; }
+  .wrap { max-width:720px; margin:0 auto; padding:40px 20px 80px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px solid var(--ink); padding-bottom:12px; }
+  h1 { font-size:26px; margin:0; letter-spacing:-0.5px; }
+  .muted { color:var(--muted); font-size:14px; }
+  button, input, textarea, select { font:inherit; }
+  button { background:var(--ink); color:#fff; border:0; padding:8px 16px; cursor:pointer; border-radius:2px; }
+  button.ghost { background:none; color:var(--ink); border:1px solid var(--ink); }
+  button.link { background:none; color:var(--muted); padding:0; text-decoration:underline; }
+  input[type=email], input[type=text], input[type=date], textarea, select {
+    width:100%; padding:10px 12px; border:1px solid var(--line); background:#fff; border-radius:2px; }
+  textarea { min-height:220px; resize:vertical; }
+  .card { background:#fff; border:1px solid var(--line); padding:20px 22px; margin:18px 0; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  .row > * { flex:1; }
+  .row > .auto { flex:0 0 auto; }
+  .entry h3 { margin:0 0 4px; font-size:19px; }
+  .entry .body { white-space:pre-wrap; margin-top:10px; }
+  .badge { font-size:12px; padding:1px 8px; border:1px solid var(--ink); border-radius:10px; margin-left:6px; }
+  .badge.pub { background:var(--ink); color:#fff; }
+  .tabs { display:flex; gap:18px; margin:22px 0 6px; }
+  .tabs button { background:none; color:var(--muted); padding:0; border-bottom:2px solid transparent; }
+  .tabs button.on { color:var(--ink); border-color:var(--ink); }
+  .hidden { display:none; }
+  #msg { min-height:22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><a href="../" style="color:inherit;text-decoration:none">라르마이</a>의 일기장</h1>
+    <span id="who" class="muted"></span>
+  </header>
+
+  <!-- 로그인 -->
+  <section id="login" class="card hidden">
+    <p>주인만 쓸 수 있습니다. 이메일로 받은 링크를 누르면 로그인됩니다.</p>
+    <div class="row">
+      <input id="email" type="email" placeholder="이메일 주소">
+      <button class="auto" onclick="sendLink()">로그인 링크 받기</button>
+    </div>
+  </section>
+
+  <!-- 쓰기 -->
+  <section id="editor" class="card hidden">
+    <div class="row">
+      <input id="f-date" type="date" class="auto" style="max-width:170px">
+      <select id="f-mood" class="auto" style="max-width:90px">
+        <option value="">기분</option><option>😊</option><option>😌</option><option>🔥</option>
+        <option>🤔</option><option>😢</option><option>⛳</option><option>📚</option>
+      </select>
+      <input id="f-title" type="text" placeholder="제목">
+    </div>
+    <textarea id="f-body" placeholder="오늘의 한 문장부터 시작해 보세요."></textarea>
+    <div class="row">
+      <label class="auto"><input id="f-public" type="checkbox"> 공개</label>
+      <span></span>
+      <button class="ghost auto hidden" id="cancelBtn" onclick="resetForm()">취소</button>
+      <button class="auto" onclick="save()">저장</button>
+    </div>
+  </section>
+
+  <div id="msg" class="muted"></div>
+
+  <nav class="tabs" id="tabs">
+    <button data-v="public" class="on" onclick="setView('public')">공개 일기</button>
+    <button data-v="mine" class="hidden" onclick="setView('mine')">내 일기 전체</button>
+  </nav>
+  <div class="row hidden" id="searchRow"><input id="q" type="text" placeholder="검색어" oninput="render()"></div>
+  <section id="list"></section>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://qhvkidvavuanncpbdsms.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_he4sAb-KDjtrCnz6_KUfnw_qPGvuKXw'; // 공개용 키(브라우저에 노출돼도 되는 키)
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let user = null, view = 'public', rows = [], editingId = null;
+const $ = id => document.getElementById(id);
+const esc = s => (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+const say = t => { $('msg').textContent = t || ''; };
+
+async function sendLink() {
+  const email = $('email').value.trim();
+  if (!email) return say('이메일을 입력하세요.');
+  const { error } = await sb.auth.signInWithOtp({
+    email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false }
+  });
+  say(error ? '실패: ' + error.message : '메일함에서 로그인 링크를 눌러 주세요.');
+}
+async function logout() { await sb.auth.signOut(); }
+
+function applyAuth(session) {
+  user = session?.user || null;
+  $('login').classList.toggle('hidden', !!user);
+  $('editor').classList.toggle('hidden', !user);
+  document.querySelector('[data-v=mine]').classList.toggle('hidden', !user);
+  $('searchRow').classList.toggle('hidden', !user);
+  $('who').innerHTML = user ? esc(user.email) + ' · <button class="link" onclick="logout()">로그아웃</button>' : '';
+  if (!user && view === 'mine') view = 'public';
+  setView(user ? 'mine' : view);
+}
+
+function setView(v) {
+  view = v;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  load();
+}
+
+async function load() {
+  let q = sb.from('diary_entries').select('*').order('entry_date', { ascending: false }).order('created_at', { ascending: false });
+  if (view === 'public') q = q.eq('is_public', true);
+  const { data, error } = await q;
+  if (error) return say('불러오기 실패: ' + error.message);
+  rows = data; render();
+}
+
+function render() {
+  const kw = ($('q').value || '').trim();
+  const list = rows.filter(r => !kw || (r.title + r.body).includes(kw));
+  $('list').innerHTML = list.length ? list.map(r => `
+    <article class="card entry" id="e-${r.id}">
+      <div class="muted">${r.entry_date} ${esc(r.mood)}
+        ${user ? `<span class="badge ${r.is_public ? 'pub' : ''}">${r.is_public ? '공개' : '비공개'}</span>` : ''}</div>
+      <h3>${esc(r.title) || '(제목 없음)'}</h3>
+      <div class="body">${esc(r.body)}</div>
+      ${user && r.user_id === user.id ? `<div class="row" style="justify-content:flex-end">
+        <button class="link auto" onclick="edit('${r.id}')">수정</button>
+        <button class="link auto" onclick="togglePublic('${r.id}', ${!r.is_public})">${r.is_public ? '비공개로' : '공개로'}</button>
+        <button class="link auto" onclick="del('${r.id}')">삭제</button></div>` : ''}
+    </article>`).join('') : '<p class="muted">아직 글이 없습니다.</p>';
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target && !render.scrolled) { render.scrolled = true; target.scrollIntoView({ behavior: 'smooth' }); }
+}
+
+function resetForm() {
+  editingId = null;
+  $('f-date').value = today(); $('f-mood').value = ''; $('f-title').value = '';
+  $('f-body').value = ''; $('f-public').checked = false;
+  $('cancelBtn').classList.add('hidden');
+}
+
+function edit(id) {
+  const r = rows.find(x => x.id === id); if (!r) return;
+  editingId = id;
+  $('f-date').value = r.entry_date; $('f-mood').value = r.mood || ''; $('f-title').value = r.title;
+  $('f-body').value = r.body; $('f-public').checked = r.is_public;
+  $('cancelBtn').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function save() {
+  const rec = { entry_date: $('f-date').value || today(), mood: $('f-mood').value || null,
+    title: $('f-title').value.trim(), body: $('f-body').value, is_public: $('f-public').checked };
+  if (!rec.title && !rec.body.trim()) return say('내용을 입력하세요.');
+  const { error } = editingId
+    ? await sb.from('diary_entries').update(rec).eq('id', editingId)
+    : await sb.from('diary_entries').insert(rec);
+  if (error) return say('저장 실패: ' + error.message);
+  say('저장했습니다.'); resetForm(); load();
+}
+
+async function togglePublic(id, val) {
+  const { error } = await sb.from('diary_entries').update({ is_public: val }).eq('id', id);
+  if (error) return say('변경 실패: ' + error.message);
+  load();
+}
+
+async function del(id) {
+  if (!confirm('이 일기를 삭제할까요?')) return;
+  const { error } = await sb.from('diary_entries').delete().eq('id', id);
+  if (error) return say('삭제 실패: ' + error.message);
+  load();
+}
+
+resetForm();
+sb.auth.onAuthStateChange((_e, session) => applyAuth(session));
+</script>
+</body>
+</html>
