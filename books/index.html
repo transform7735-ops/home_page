@@ -65,8 +65,8 @@
 <script>
 // ── 설정: Supabase 프로젝트를 만든 뒤 두 값을 채우면 댓글이 모두에게 공유됩니다.
 //    비워 두면 이 브라우저에만 저장되는 체험 모드로 동작합니다.
-const SUPABASE_URL = '';
-const SUPABASE_ANON_KEY = '';
+const SUPABASE_URL = 'https://qhvkidvavuanncpbdsms.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_he4sAb-KDjtrCnz6_KUfnw_qPGvuKXw'; // 공개용 키(브라우저에 노출돼도 되는 키)
 
 const sb = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
