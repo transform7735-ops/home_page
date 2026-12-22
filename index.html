@@ -52,14 +52,10 @@
   .btn:hover{border-color:var(--ink)}
   .btn.dark{background:var(--accent);border-color:var(--accent);color:#fff}
 
-  /* 소감 */
-  .comments{margin-top:1.2rem;border-top:1px dashed var(--line);padding-top:1rem;display:none}
-  .comments.open{display:block}
-  .comments ul{list-style:none;margin-bottom:.8rem}
-  .comments li{font-size:14px;padding:.5rem 0;border-bottom:1px solid #f1efea}
-  .comments li small{color:var(--faint);margin-left:.4rem}
-  .comments form{display:flex;gap:.5rem}
-  .comments input{flex:1;font-family:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+  .reading .quote{font-family:var(--serif);font-size:15px;color:var(--sub);border-left:2px solid var(--line);padding-left:.8rem;margin-bottom:.9rem}
+  .reading .quote span{font-size:13px;color:var(--faint)}
+  .reading .credit{font-size:12px;color:var(--faint);margin-top:1rem}
+  .reading .credit a{color:var(--sub)}
 
   /* 목록 */
   .list a{display:block;text-decoration:none;padding:.75rem 0;border-bottom:1px solid #f1efea}
@@ -90,6 +86,7 @@
 <nav>
   <div class="wrap">
     <a href="#books">오늘의 글</a>
+    <a href="books/">책 페이지</a>
     <a href="#writing">블로그·브런치</a>
     <a href="#study">클로드 스터디</a>
     <a href="#apps">앱</a>
@@ -104,7 +101,7 @@
     <div class="eyebrow">Today's Reading</div>
     <h2>오늘의 글</h2>
     <div class="grid" id="readings"></div>
-    <p class="note">※ 지금 보이는 글은 자리 채움용 예시입니다. 원고를 받으면 실제 글로 바꿉니다. 소감은 아직 이 브라우저에만 저장됩니다.</p>
+    <p class="note">날마다 한 편씩 바뀝니다. 전체 글과 소감은 <a href="books/">책 페이지</a>에서 보실 수 있습니다.</p>
   </section>
 
   <!-- 3. 블로그·브런치 -->
@@ -166,19 +163,6 @@
 
 <script>
 /* ───────── 내용 (여기만 고치면 화면이 바뀝니다) ───────── */
-const BOOKS = [
-  { book: '감정디톡스', pieces: [
-    { title: '(예시) 감정에게 이름을 붙이는 일', text: '화가 났다고 말하기 전에,\n그 화의 이름을 먼저 불러본다.\n이름을 얻은 감정은 조용해진다.' },
-    { title: '(예시) 비우는 연습', text: '마음도 방과 같아서\n가끔은 창을 열어야 한다.\n오늘은 하나만 내려놓자.' },
-    { title: '(예시) 침착함의 근육', text: '침착함은 타고나는 성격이 아니라\n매일 조금씩 기르는 근육이다.' }
-  ]},
-  { book: '한 문장의 발견', pieces: [
-    { title: '(예시) 문장 하나가 하루를 바꾼다', text: '좋은 문장은 길을 알려주지 않는다.\n다만 걸어갈 용기를 준다.' },
-    { title: '(예시) 밑줄의 힘', text: '밑줄 그은 한 줄이\n그 책 전체보다 오래 남는다.' },
-    { title: '(예시) 쓰는 사람의 아침', text: '한 문장을 쓰는 아침은\n하루 전체를 다르게 시작하게 한다.' }
-  ]}
-];
-
 const BLOG = [   // { title, url, date }  최근 글을 여기에 추가하면 목록에 보입니다
   { title: '라르마이 네이버 블로그 바로가기', url: 'https://m.blog.naver.com/7neves', date: 'blog.naver.com/7neves' }
 ];
@@ -218,42 +202,37 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 $('today').textContent = now.toLocaleDateString('ko-KR', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
 $('year').textContent = now.getFullYear();
 
-/* 책: 하루 한 편 + 소감 */
-const shownIdx = BOOKS.map((b, i) => (dayNo + i * 7) % b.pieces.length);
+/* 책: 책 페이지(books/)와 같은 규칙으로 하루 한 편 (한국 날짜 기준) */
+const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul' }).format(new Date());
+function hash(s){ let h = 2166136261; for (const ch of s){ h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+let BOOKS = [], offsets = [];
+function excerpt(post) {
+  const paras = post.body.split(/\n\s*\n/).filter(x => !/^(💡|🎯)/.test(x));
+  let out = '', n = 0;
+  for (const x of paras) { if (out && out.length + x.length > 260) break; out += (out ? '\n\n' : '') + x; if (++n >= 3) break; }
+  return out.length > 300 ? out.slice(0, 290) + '…' : out;
+}
 function renderReadings() {
   $('readings').innerHTML = BOOKS.map((b, i) => {
-    const p = b.pieces[shownIdx[i]];
-    const key = keyOf(i);
-    const list = JSON.parse(localStorage.getItem(key) || '[]');
+    const n = b.posts.length, idx = (hash(todayKey + b.id) + offsets[i]) % n, p = b.posts[idx];
     return `<article class="card reading">
-      <div class="book">『${esc(b.book)}』</div>
+      <div class="book">『${esc(b.title)}』${p.chapter ? ' · ' + esc(p.chapter) : ''}</div>
       <h3>${esc(p.title)}</h3>
-      <blockquote>${esc(p.text)}</blockquote>
+      ${p.quote ? `<p class="quote">${esc(p.quote)}${p.source ? ` <span>— ${esc(p.source)}</span>` : ''}</p>` : ''}
+      <blockquote>${esc(excerpt(p))}</blockquote>
+      <p class="credit">출처: 라르마이, 『${esc(b.title)}』${b.publisher ? ', ' + esc(b.publisher) : ''} · 책의 일부를 소개합니다.${b.link ? ` <a href="${esc(b.link)}" target="_blank" rel="noopener">책 보러 가기</a>` : ''}</p>
       <div class="meta">
         <button class="btn" onclick="another(${i})">다른 글 보기</button>
-        <button class="btn dark" onclick="this.closest('.reading').querySelector('.comments').classList.toggle('open')">소감 남기기 (${list.length})</button>
-      </div>
-      <div class="comments">
-        <ul>${list.map(c => `<li>${esc(c.t)}<small>${esc(c.d)}</small></li>`).join('') || '<li style="color:#a3a3a3">첫 소감을 남겨주세요.</li>'}</ul>
-        <form onsubmit="addComment(event, ${i})">
-          <input name="c" placeholder="한 줄 소감" maxlength="300" required>
-          <button class="btn dark">남기기</button>
-        </form>
+        <a class="btn dark" href="books/?book=${i}&amp;n=${offsets[i]}">전문 읽고 소감 남기기 →</a>
       </div>
     </article>`;
   }).join('');
 }
-function another(i) { shownIdx[i] = (shownIdx[i] + 1) % BOOKS[i].pieces.length; renderReadings(); }
-const keyOf = i => 'cmt:' + BOOKS[i].book + ':' + BOOKS[i].pieces[shownIdx[i]].title;
-function addComment(e, i) {
-  e.preventDefault();
-  const key = keyOf(i);
-  const list = JSON.parse(localStorage.getItem(key) || '[]');
-  list.push({ t: e.target.c.value.trim(), d: new Date().toLocaleDateString('ko-KR') });
-  localStorage.setItem(key, JSON.stringify(list));
-  renderReadings();
-}
-renderReadings();
+function another(i) { offsets[i] = (offsets[i] + 1) % BOOKS[i].posts.length; renderReadings(); }
+fetch('books/posts.json', { cache: 'no-cache' })
+  .then(r => r.json())
+  .then(d => { BOOKS = d.books; offsets = BOOKS.map(() => 0); renderReadings(); })
+  .catch(() => { $('readings').innerHTML = '<p class="note">글을 불러오지 못했습니다. <a href="books/">책 페이지에서 보기</a></p>'; });
 
 /* 링크 목록 */
 const linkList = (arr) => arr.map(a => `<a href="${esc(a.url)}" target="${a.url.startsWith('http') ? '_blank' : '_self'}" rel="noopener"><div class="t">${esc(a.title)}</div><div class="d">${esc(a.date || '')}</div></a>`).join('');

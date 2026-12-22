@@ -86,6 +86,9 @@ async function init(){
   $('tabs').innerHTML = data.books.map((b,i) => `<button data-i="${i}">${esc(b.title)}</button>`).join('');
   $('tabs').hidden = data.books.length < 2;
   $('tabs').onclick = e => { const i = e.target.dataset.i; if (i !== undefined){ bookIdx = +i; offset = 0; render(); } };
+  const q = new URLSearchParams(location.search);   // 첫 화면에서 넘어온 책·글 순서
+  if (data.books[+q.get('book')]) bookIdx = +q.get('book');
+  offset = (+q.get('n') || 0) % data.books[bookIdx].posts.length;
   $('mode').textContent = sb ? '' : '체험 모드: 댓글이 이 브라우저에만 저장됩니다.';
   render();
 }
