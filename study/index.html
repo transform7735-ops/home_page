@@ -26,7 +26,7 @@
   button.ghost { background:none; color:var(--ink); border-color:var(--line); }
   button.link { background:none; border:0; color:var(--muted); padding:4px; text-decoration:underline; }
   button:disabled { opacity:.5; cursor:default; }
-  input[type=email] { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; }
+  input[type=email], input[type=password] { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; }
   ul { list-style:none; margin:10px 0 0; padding:0; }
   li { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--line); }
   li .name { overflow-wrap:anywhere; }
@@ -45,11 +45,16 @@
   <div id="msg" class="muted" role="status"></div>
 
   <form id="login" class="card" hidden>
-    <p style="margin-top:0">주인만 볼 수 있는 자료실입니다. 이메일로 받은 링크를 누르면 로그인됩니다. 일기장에 로그인했다면 여기도 바로 열립니다.</p>
+    <p style="margin-top:0">주인만 볼 수 있는 자료실입니다. 일기장과 같은 이메일·비밀번호로 로그인하며, 한 번 로그인하면 이 기기에서 계속 유지됩니다.</p>
     <div class="row">
-      <input id="email" type="email" required placeholder="이메일 주소" aria-label="이메일 주소" autocomplete="email">
-      <button>로그인 링크 받기</button>
+      <input id="email" type="email" required placeholder="이메일 주소" aria-label="이메일 주소" autocomplete="username">
+      <input id="password" type="password" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password">
+      <button>로그인</button>
     </div>
+    <p class="muted" style="margin-bottom:0">
+      <button type="button" class="link" id="linkLogin">메일 링크로 로그인</button> ·
+      <a href="../diary/">비밀번호를 잊었다면 일기장에서 다시 정하기</a>
+    </p>
   </form>
 
   <main id="room" hidden>
@@ -102,11 +107,20 @@ function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt
 
 $('login').onsubmit = async e => {
   e.preventDefault();
+  const email = $('email').value.trim(), password = $('password').value;
+  if (!password) return say('비밀번호를 입력하세요. 비밀번호가 없으면 "메일 링크로 로그인"을 쓰거나 일기장에서 비밀번호를 정하세요.');
+  say('로그인 중…');
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  say(error ? (/invalid/i.test(error.message) ? '이메일 또는 비밀번호가 맞지 않습니다.' : '로그인 실패: ' + error.message) : '');
+};
+
+$('linkLogin').onclick = async () => {
+  const email = $('email').value.trim();
+  if (!email) return say('이메일을 입력하세요.');
   // 메일 링크는 이미 등록된 일기장 주소로 돌아오고, 일기장이 이 표시를 보고 자료실로 넘겨줍니다.
   localStorage.setItem('afterLogin', JSON.stringify({ to: 'study', at: Date.now() }));
   const { error } = await sb.auth.signInWithOtp({
-    email: $('email').value.trim(),
-    options: { emailRedirectTo: new URL('../diary/', location.href).href, shouldCreateUser: false }
+    email, options: { emailRedirectTo: new URL('../diary/', location.href).href, shouldCreateUser: false }
   });
   say(error ? '로그인 링크를 보내지 못했습니다: ' + error.message : '메일함에서 로그인 링크를 눌러 주세요.');
 };

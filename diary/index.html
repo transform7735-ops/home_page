@@ -18,7 +18,7 @@
   button { background:var(--ink); color:#fff; border:0; padding:8px 16px; cursor:pointer; border-radius:2px; }
   button.ghost { background:none; color:var(--ink); border:1px solid var(--ink); }
   button.link { background:none; color:var(--muted); padding:0; text-decoration:underline; }
-  input[type=email], input[type=text], input[type=date], textarea, select {
+  input[type=email], input[type=password], input[type=text], input[type=date], textarea, select {
     width:100%; padding:10px 12px; border:1px solid var(--line); background:#fff; border-radius:2px; }
   textarea { min-height:220px; resize:vertical; }
   .card { background:#fff; border:1px solid var(--line); padding:20px 22px; margin:18px 0; }
@@ -44,13 +44,27 @@
   </header>
 
   <!-- 로그인 -->
-  <section id="login" class="card hidden">
-    <p>주인만 쓸 수 있습니다. 이메일로 받은 링크를 누르면 로그인됩니다.</p>
+  <form id="login" class="card hidden" onsubmit="event.preventDefault(); signIn()">
+    <p style="margin-top:0">주인만 쓸 수 있습니다. 한 번 로그인하면 이 기기에서는 로그아웃할 때까지 계속 유지됩니다.</p>
     <div class="row">
-      <input id="email" type="email" placeholder="이메일 주소">
-      <button class="auto" onclick="sendLink()">로그인 링크 받기</button>
+      <input id="email" type="email" placeholder="이메일 주소" autocomplete="username" required>
+      <input id="password" type="password" placeholder="비밀번호" autocomplete="current-password">
+      <button class="auto">로그인</button>
     </div>
-  </section>
+    <div class="row muted" style="justify-content:flex-start; gap:18px">
+      <button type="button" class="link auto" onclick="sendReset()">비밀번호를 잊었어요</button>
+      <button type="button" class="link auto" onclick="sendLink()">메일 링크로 로그인</button>
+    </div>
+  </form>
+
+  <!-- 새 비밀번호 정하기 (비밀번호 재설정 메일의 링크로 들어왔을 때) -->
+  <form id="newpw" class="card hidden" onsubmit="event.preventDefault(); setPassword()">
+    <p style="margin-top:0">새 비밀번호를 정해 주세요. 다음부터는 이메일과 이 비밀번호로 바로 로그인합니다.</p>
+    <div class="row">
+      <input id="pw1" type="password" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password" minlength="8" required>
+      <button class="auto">저장</button>
+    </div>
+  </form>
 
   <!-- 쓰기 -->
   <section id="editor" class="card hidden">
@@ -92,13 +106,39 @@ const esc = s => (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
 const say = t => { $('msg').textContent = t || ''; };
 
+const emailOrAsk = () => { const v = $('email').value.trim(); if (!v) say('이메일을 입력하세요.'); return v; };
+
+async function signIn() {
+  const email = emailOrAsk(), password = $('password').value;
+  if (!email) return;
+  if (!password) return say('비밀번호를 입력하세요. 비밀번호가 없으면 아래 "비밀번호를 잊었어요"를 누르세요.');
+  say('로그인 중…');
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  say(error ? (/invalid/i.test(error.message)
+    ? '이메일 또는 비밀번호가 맞지 않습니다. 기억나지 않으면 "비밀번호를 잊었어요"를 누르세요.'
+    : '로그인 실패: ' + error.message) : '');
+}
+
+async function sendReset() {
+  const email = emailOrAsk(); if (!email) return;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  say(error ? '메일을 보내지 못했습니다: ' + error.message
+            : '메일함의 "Reset Password" 링크를 누르면 새 비밀번호를 정하는 칸이 나옵니다.');
+}
+
 async function sendLink() {
-  const email = $('email').value.trim();
-  if (!email) return say('이메일을 입력하세요.');
+  const email = emailOrAsk(); if (!email) return;
   const { error } = await sb.auth.signInWithOtp({
     email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false }
   });
   say(error ? '실패: ' + error.message : '메일함에서 로그인 링크를 눌러 주세요.');
+}
+
+async function setPassword() {
+  const { error } = await sb.auth.updateUser({ password: $('pw1').value });
+  if (error) return say('저장 실패: ' + error.message);
+  $('newpw').classList.add('hidden'); $('pw1').value = '';
+  say('새 비밀번호를 저장했습니다. 다른 기기에서는 이메일과 이 비밀번호로 로그인하세요.');
 }
 async function logout() { await sb.auth.signOut(); }
 
@@ -192,7 +232,10 @@ async function del(id) {
 }
 
 resetForm();
-sb.auth.onAuthStateChange((_e, session) => applyAuth(session));
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') { localStorage.removeItem('afterLogin'); $('newpw').classList.remove('hidden'); }
+  applyAuth(session);
+});
 </script>
 </body>
 </html>
