@@ -1,0 +1,39 @@
+name: 블로그·브런치 글 목록 갱신
+on:
+  schedule:
+    - cron: '17 15 * * *'   # 매일 00:17 (한국 시간)
+  workflow_dispatch:
+  push:
+    paths: ['writing/update_posts.py', '.github/workflows/update-writing.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency: update-writing-${{ github.ref }}
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: 글 목록 읽기
+        id: fetch
+        continue-on-error: true
+        run: python3 writing/update_posts.py
+      - name: 바뀐 내용 저장
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add writing/posts.json
+          if git diff --cached --quiet; then echo "바뀐 글 없음"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '블로그·브런치 글 목록 갱신'
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push
+          # 자동 작업의 푸시는 Pages 배포를 일으키지 않을 수 있어 직접 요청한다
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Pages 배포 요청 실패"
+          fi
+      - name: 읽기 실패 알림
+        if: steps.fetch.outcome == 'failure'
+        run: exit 1
