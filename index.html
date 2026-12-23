@@ -177,7 +177,7 @@ const PROJECTS = [   // status: ing | wait | done
 ];
 
 const APPS = [
-  { icon: '🧳', name: '여행 영어 카드 상자', desc: '여행에서 바로 쓰는 영어 표현을 카드로 익힙니다.', url: '#' },
+  { icon: '✈️', name: '여행 영어 카드 상자', desc: '공항·교통·호텔·식당에서 쓰는 영어 표현을 라이트너 카드 상자로 익힙니다.', url: 'https://transform7735-ops.github.io/Study-Card-Box/flashcard_box-12.html' },
   { icon: '📋', name: '나의 대시보드', desc: '프로젝트, 할 일, 명언을 한 화면에서.', url: 'index%20(1).html' }
 ];
 
@@ -244,7 +244,7 @@ const label = { ing: '진행 중', wait: '대기', done: '완료' };
 $('projectList').innerHTML = PROJECTS.map(p => `<a><div class="t">${esc(p.name)} <span class="tag ${p.status}">${label[p.status]}</span></div><div class="d">${esc(p.desc)}</div></a>`).join('');
 
 /* 앱 */
-$('appList').innerHTML = APPS.map(a => `<a class="card app" href="${esc(a.url)}" style="text-decoration:none"><div class="icon">${a.icon}</div><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p></a>`).join('');
+$('appList').innerHTML = APPS.map(a => `<a class="card app" href="${esc(a.url)}"${a.url.startsWith('http') ? ' target="_blank" rel="noopener"' : ''} style="text-decoration:none"><div class="icon">${a.icon}</div><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p></a>`).join('');
 </script>
 </body>
 </html>
