@@ -50,6 +50,7 @@ def parse(xml):
         if not title or not url.startswith(("https://", "http://")):
             continue
         text = plain(it.findtext("description"))
+        text = re.sub(r"\s*>>\s*", " ", text).strip()  # 인용 표시(>>)는 짧은 미리보기에서 뺀다
         try:
             date = parsedate_to_datetime(it.findtext("pubDate").strip()).astimezone(KST).strftime("%Y-%m-%d")
         except (AttributeError, TypeError, ValueError):
