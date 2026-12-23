@@ -50,6 +50,7 @@
   .reading .meta{display:flex;justify-content:space-between;align-items:center;margin-top:1.3rem;gap:.5rem;flex-wrap:wrap}
   .btn{font-family:inherit;font-size:13px;padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
   .btn:hover{border-color:var(--ink)}
+  .btn[hidden]{display:none}
   .btn.dark{background:var(--accent);border-color:var(--accent);color:#fff}
 
   .reading .quote{font-family:var(--serif);font-size:15px;color:var(--sub);border-left:2px solid var(--line);padding-left:.8rem;margin-bottom:.9rem}
@@ -73,6 +74,21 @@
   .pick .t{font-family:var(--serif);font-weight:600;font-size:17px;line-height:1.55;margin:.25rem 0 .4rem}
   .pick:hover .t{text-decoration:underline}
   .pick .label,.pick .t,.pick p{overflow-wrap:anywhere}
+
+  /* 방명록 */
+  .guest-form{display:grid;gap:.7rem;margin-bottom:.8rem}
+  .guest-form input,.guest-form textarea{font:inherit;font-size:16px;color:var(--ink);width:100%;padding:.65rem .85rem;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+  .guest-form input{max-width:260px}
+  .guest-form textarea{min-height:92px;resize:vertical}
+  .guest-form .row{display:flex;justify-content:space-between;align-items:center;gap:.8rem}
+  .guest-form .note{margin-top:0}
+  .guest-form .btn{flex-shrink:0}
+  .guest-form .btn:disabled{opacity:.5;cursor:default}
+  .guest{border-top:1px solid var(--line);padding:1rem 0}
+  .guest b{font-weight:500;font-size:15px}
+  .guest time{font-size:12px;color:var(--faint);margin-left:.5rem}
+  .guest p{white-space:pre-wrap;margin-top:.2rem}
+  .guest b,.guest p{overflow-wrap:anywhere}
 
   footer{text-align:center;padding:3rem 0 4rem;font-size:13px;color:var(--faint)}
   footer a{color:var(--sub)}
@@ -98,6 +114,7 @@
     <a href="#study">클로드 스터디</a>
     <a href="#apps">앱</a>
     <a href="#diary">일기장</a>
+    <a href="#guestbook">방명록</a>
   </div>
 </nav>
 
@@ -162,6 +179,24 @@
       <h3>공개한 일기</h3>
       <div class="list" id="diaryList"></div>
       <p style="margin-top:1rem"><a class="btn dark" href="diary/">일기장 열기 →</a></p>
+    </div>
+  </section>
+
+  <!-- 7. 방명록 -->
+  <section id="guestbook">
+    <div class="eyebrow">Guestbook</div>
+    <h2>방명록</h2>
+    <div class="card">
+      <form class="guest-form" id="guestForm">
+        <input id="guestName" maxlength="30" placeholder="이름 (닉네임)" aria-label="이름" autocomplete="nickname" required>
+        <textarea id="guestBody" maxlength="1000" placeholder="다녀가신 인사를 남겨 주세요." aria-label="인사말" required></textarea>
+        <div class="row">
+          <span class="note" id="guestMsg" role="status">남기신 글은 누구나 볼 수 있습니다.</span>
+          <button class="btn dark" type="submit">남기기</button>
+        </div>
+      </form>
+      <div id="guestList"></div>
+      <button class="btn" id="guestMore" type="button" hidden>이전 글 더 보기</button>
     </div>
   </section>
 
@@ -263,6 +298,58 @@ fetch(`${SB_URL}/rest/v1/diary_entries?select=id,title,entry_date&is_public=eq.t
       : '<p class="note">아직 공개한 일기가 없습니다.</p>';
   })
   .catch(() => { $('diaryList').innerHTML = '<p class="note">일기를 불러오지 못했습니다.</p>'; });
+
+/* 방명록: 책 소감과 같은 comments 표에 post_id = 'guestbook' 으로 저장 */
+const GUEST_URL = `${SB_URL}/rest/v1/comments`;
+let guests = [];
+function renderGuests(more) {
+  $('guestList').innerHTML = guests.length
+    ? guests.map(g => `<div class="guest"><b>${esc(g.name)}</b><time>${new Date(g.created_at).toLocaleDateString('ko-KR', { timeZone:'Asia/Seoul' })}</time><p>${esc(g.body)}</p></div>`).join('')
+    : '<p class="note">첫 인사를 남겨 주세요.</p>';
+  $('guestMore').hidden = !more;
+}
+async function loadGuests(older) {   // older: 지금 보이는 글보다 이전 글을 이어서 불러온다
+  const size = older ? 10 : 5;
+  const before = older ? `&id=lt.${guests[guests.length - 1].id}` : '';
+  const r = await fetch(`${GUEST_URL}?select=id,name,body,created_at&post_id=eq.guestbook${before}&order=id.desc&limit=${size + 1}`,
+                        { headers: { apikey: SB_KEY } });
+  if (!r.ok) throw new Error(r.status);
+  const rows = await r.json();
+  guests = (older ? guests : []).concat(rows.slice(0, size));
+  renderGuests(rows.length > size);
+}
+const guestLoadFailed = () => { $('guestList').innerHTML = '<p class="note">방명록을 불러오지 못했습니다.</p>'; };
+loadGuests().catch(guestLoadFailed);
+$('guestMore').onclick = async e => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try { await loadGuests(true); }
+  catch { $('guestMsg').textContent = '이전 글을 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'; }
+  btn.disabled = false;
+};
+$('guestName').value = localStorage.getItem('commentName') || '';
+$('guestForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('guestName').value.trim(), body = $('guestBody').value.trim(), msg = $('guestMsg');
+  if (!name || !body) { msg.textContent = '이름과 인사말을 모두 적어 주세요.'; return; }
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  try {
+    const r = await fetch(GUEST_URL, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ post_id: 'guestbook', name, body })
+    });
+    if (!r.ok) throw new Error(r.status);
+    localStorage.setItem('commentName', name);
+    $('guestBody').value = '';
+    msg.textContent = '고맙습니다. 인사가 남겨졌습니다.';
+    await loadGuests().catch(guestLoadFailed);
+  } catch {
+    msg.textContent = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  }
+  btn.disabled = false;
+};
 
 /* 프로젝트 */
 const label = { ing: '진행 중', wait: '대기', done: '완료' };
