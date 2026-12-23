@@ -1,7 +1,9 @@
 name: 블로그·브런치 글 목록 갱신
 on:
   schedule:
-    - cron: '17 15 * * *'   # 매일 00:17 (한국 시간)
+    # 한 번 접속이 막혀도 채워지도록 밤에 두 번 (한국 시간 22:37, 00:17)
+    - cron: '37 13 * * *'
+    - cron: '17 15 * * *'
   workflow_dispatch:
   push:
     paths: ['writing/update_posts.py', '.github/workflows/update-writing.yml']

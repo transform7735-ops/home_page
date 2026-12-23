@@ -7,6 +7,7 @@ import html
 import json
 import re
 import sys
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import timedelta, timezone
@@ -21,10 +22,18 @@ BLOG_RSS = "https://rss.blog.naver.com/7neves.xml"
 BRUNCH_HOME = "https://brunch.co.kr/@transform7735"
 
 
-def get(url):
+def get(url, tries=4):
+    """가끔 접속이 시간 초과되므로 잠시 쉬었다가 몇 번 더 읽는다."""
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; homepage-rss-reader)"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
+    for n in range(1, tries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.read()
+        except OSError as e:
+            print(f"::warning::{url} {n}번째 시도 실패: {e}")
+            if n == tries:
+                raise
+            time.sleep(15 * n)
 
 
 def brunch_rss():
