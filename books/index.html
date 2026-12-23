@@ -109,7 +109,7 @@ function render(){
     <h2>${esc(current.title)}</h2>
     ${current.quote ? `<blockquote>${esc(current.quote)}${current.source ? `<cite>— ${esc(current.source)}</cite>` : ''}</blockquote>` : ''}
     <div class="body">${paras}</div>
-    <p class="credit">출처: 라르마이, 『${esc(book.title)}』${book.publisher ? ', ' + esc(book.publisher) : ''} · 책의 일부를 소개합니다.${book.link ? ` <a href="${esc(book.link)}" target="_blank" rel="noopener">책 보러 가기</a>` : ''}</p>
+    <p class="credit">출처: 라르마이, ${book.link ? `<a href="${esc(book.link)}" target="_blank" rel="noopener">『${esc(book.title)}』</a>` : `『${esc(book.title)}』`}${book.publisher ? ', ' + esc(book.publisher) : ''} · 책의 일부를 소개합니다.${book.link ? ` <a href="${esc(book.link)}" target="_blank" rel="noopener">책 보러 가기</a>` : ''}</p>
     <div class="actions">
       <span class="meta">${idx + 1} / ${n}</span>
       <button id="another">다른 글 보기</button>
