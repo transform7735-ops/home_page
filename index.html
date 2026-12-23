@@ -125,7 +125,7 @@
     <div class="eyebrow">Today's Reading</div>
     <h2>오늘의 글</h2>
     <div class="grid" id="readings"></div>
-    <p class="note">날마다 한 편씩 바뀝니다. 전체 글과 소감은 <a href="books/">책 페이지</a>에서 보실 수 있습니다.</p>
+    <p class="note">날마다 한 편씩 바뀝니다. 이어지는 글과 소감은 <a href="books/">책 페이지</a>에서 보실 수 있습니다.</p>
   </section>
 
   <!-- 3. 블로그·브런치 -->
@@ -255,7 +255,7 @@ function renderReadings() {
       <p class="credit">출처: 라르마이, ${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">『${esc(b.title)}』</a>` : `『${esc(b.title)}』`}${b.publisher ? ', ' + esc(b.publisher) : ''} · 책의 일부를 소개합니다.${b.link ? ` <a href="${esc(b.link)}" target="_blank" rel="noopener">책 보러 가기</a>` : ''}</p>
       <div class="meta">
         <button class="btn" onclick="another(${i})">다른 글 보기</button>
-        <a class="btn dark" href="books/?book=${i}&amp;n=${offsets[i]}">전문 읽고 소감 남기기 →</a>
+        <a class="btn dark" href="books/?book=${i}&amp;n=${offsets[i]}">조금 더 읽고 소감 남기기 →</a>
       </div>
     </article>`;
   }).join('');
