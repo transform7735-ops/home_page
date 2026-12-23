@@ -1,7 +1,7 @@
 name: 블로그·브런치 글 목록 갱신
 on:
   schedule:
-    # 한 번 접속이 막혀도 채워지도록 밤에 두 번 (한국 시간 22:37, 00:17)
+    # 한 번 접속이 안 돼도 채워지도록 밤에 두 번 (한국 시간 22:37, 00:17)
     - cron: '37 13 * * *'
     - cron: '17 15 * * *'
   workflow_dispatch:
@@ -36,6 +36,6 @@ jobs:
           if [ "$GITHUB_REF_NAME" = main ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Pages 배포 요청 실패"
           fi
-      - name: 읽기 실패 알림
+      - name: 오래 읽지 못했을 때 알림
         if: steps.fetch.outcome == 'failure'
         run: exit 1

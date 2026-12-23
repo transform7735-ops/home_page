@@ -4,3 +4,4 @@
 - `update_posts.py`: 네이버 블로그와 브런치의 공개 RSS를 읽어 `posts.json`에 모읍니다. 최근 글만 나오지만, 한 번 모은 글은 계속 남습니다.
 - 자동 작업: `.github/workflows/update-writing.yml`. GitHub의 Actions 탭에서 직접 실행할 수도 있습니다.
 - 오래된 글을 손으로 넣을 때는 `posts.json`에 `"keep": true`를 함께 적으면 지워지지 않습니다.
+- 브런치는 접속이 안 되는 날이 있습니다. 그날은 기존 목록을 쓰고 다음 실행에서 채웁니다. 7일 넘게 못 읽으면 자동 작업이 실패로 표시됩니다.
