@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="rounits" content="noindex">
+<title>라르 알고리즘 연구소</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600&family=Noto+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --ink:#161616; --muted:#6b6b6b; --line:#e7e4de; --bg:#faf9f6; --s1:#257de0; --s2:#f47230; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); line-height:1.7; -webkit-font-smoothing:antialiased;
+         font-family:'Noto Sans KR',-apple-system,'Segoe UI',sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; padding:0 24px 72px; }
+  header { padding:56px 0 32px; text-align:center; }
+  .mark { font-family:'Noto Serif KR',Georgia,serif; font-size:13px; letter-spacing:.35em; color:var(--muted); text-decoration:none; }
+  h1, h2, h3 { font-family:'Noto Serif KR',Georgia,serif; font-weight:600; margin:0; }
+  h1 { font-size:clamp(26px,5vw,38px); margin:10px 0 6px; word-break:keep-all; }
+  h2 { font-size:21px; }
+  h3 { font-size:16px; margin:26px 0 6px; }
+  p { margin:0; }
+  a { color:inherit; }
+  .muted { color:var(--muted); font-size:14px; }
+  .bar { display:flex; justify-content:space-between; gap:8px 16px; flex-wrap:wrap; border-top:1px solid var(--line);
+         border-bottom:1px solid var(--line); padding:9px 0; min-height:44px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:24px; margin-top:20px; min-width:0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .between { justify-content:space-between; }
+  button, input { font:inherit; }
+  button { background:var(--ink); color:#fff; border:1px solid var(--ink); border-radius:99px; padding:7px 16px; cursor:pointer; }
+  button.link { background:none; border:0; color:var(--muted); padding:0 4px; text-decoration:underline; font-size:14px; }
+  input { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; }
+  .state { font-size:13px; border:1px solid var(--line); border-radius:99px; padding:2px 11px; white-space:nowrap; }
+  .state.ok { border-color:var(--ink); }
+  .state.bad { background:#fdf0ee; border-color:#c0392b; color:#a02c20; }
+  .big { font-size:36px; font-weight:500; line-height:1.25; margin-top:14px; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:14px 0 0; font-size:14px; }
+  dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  .key { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:7px; }
+  .legend { display:flex; gap:18px; font-size:14px; margin-top:6px; }
+  .plot { position:relative; margin-top:10px; }
+  .plot svg { display:block; width:100%; height:240px; overflow:visible; touch-action:pan-y; }
+  .plot svg:focus-visible { outline:2px solid var(--ink); outline-offset:4px; }
+  .plot text { font-size:12px; fill:var(--muted); }
+  .tip { position:absolute; top:0; background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 11px;
+         font-size:13px; line-height:1.6; pointer-events:none; white-space:nowrap; box-shadow:0 3px 12px rgba(0,0,0,.07); }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th { font-weight:400; color:var(--muted); font-size:13px; text-align:left; }
+  th, td { padding:8px 14px 8px 0; border-bottom:1px solid #f1efea; white-space:nowrap; }
+  th:last-child, td:last-child { padding-right:0; }
+  .n { text-align:right; font-variant-numeric:tabular-nums; }
+  details { margin-top:20px; } summary { cursor:pointer; font-size:14px; color:var(--muted); }
+  [hidden] { display:none !important; }
+  @media (max-width:640px) { header { padding:36px 0 24px; } .pair { grid-template-columns:1fr; gap:0; }
+    .wrap { padding:0 16px 56px; } .card { padding:20px 18px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="mark" href="../">LARMAI HOME</a>
+    <h1>라르 알고리즘 연구소</h1>
+    <p class="muted">감정대신 시스템을 적용하는 실험을 하고 있습니다.</p>
+  </header>
+  <div class="bar muted"><span id="msg" role="status"></span><span id="who"></span></div>
+
+  <form id="login" class="card" hidden>
+    <div class="row">
+      <input id="email" type="email" required placeholder="이메일 주소" aria-label="이메일 주소" autocomplete="username">
+      <input id="password" type="password" required placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password">
+      <button>로그인</button>
+    </div>
+    <p class="muted" style="margin-top:12px"><a href="../diary/">비밀번호를 잊었다면 일기장에서 다시 정하기</a></p>
+  </form>
+
+  <main id="room" hidden></main>
+</div>
+
+<script>
+const sb = supabase.createClient('https://qhvkidvavuanncpbdsms.supabase.co',
+  'sb_publishable_he4sAb-KDjtrCnz6_KUfnw_qPGvuKXw'); // 공개용 키(브라우저에 노출돼도 되는 키)
+const COLORS = { unit1:'var(--s1)', unit2:'var(--s2)' };
+const LATE_MS = 15 * 60000;   // 5분마다 기록이 옵니다. 15분 넘게 소식이 없으면 지연으로 봅니다
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say = t => { $('msg').textContent = t || ''; };
+const sign = (v, s) => (v > 0 ? '+' : v < 0 ? '−' : '') + s;
+const pct = v => { const r = Math.round(v * 100) / 100; return sign(r, Math.abs(r).toFixed(2) + '%'); };
+const kst = d => new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Seoul', dateStyle:'short', timeStyle:'short' }).format(d);
+let user = null, timer = null;
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  say('로그인 중…');
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) say(/invalid/i.test(error.message) ? '이메일 또는 비밀번호가 맞지 않습니다.' : '로그인 실패: ' + error.message);
+};
+
+function applyAuth(session) {
+  const next = session?.user || null;
+  if (next && user && next.id === user.id) return;
+  user = next;
+  clearInterval(timer);
+  $('login').hidden = !!user;
+  $('room').hidden = !user;
+  $('room').innerHTML = '';
+  $('password').value = '';
+  $('who').innerHTML = user ? '<button class="link" id="reload">새로고침</button> <button class="link" id="out">로그아웃</button>' : '';
+  say(user ? '불러오는 중…' : '주인 로그인');
+  if (!user) return;
+  $('out').onclick = () => sb.auth.signOut();
+  $('reload').onclick = load;
+  timer = setInterval(load, 5 * 60000);
+  load();
+}
+
+async function load() {
+  const asked = user;
+  const { data, error } = await sb.from('lab_reports').select('unit,payload,sent_at').order('unit');
+  if (user !== asked || !user) return;
+  if (error) return say('기록을 불러오지 못했습니다: ' + error.message);
+  if (!data.length) return say('아직 받은 기록이 없습니다.');
+  const open = [...document.querySelectorAll('details[open]')].map(d => d.id);
+  const units = data.map(r => ({ ...r.payload, id: r.unit, color: COLORS[r.unit], sent: Date.parse(r.sent_at),
+    curve: (r.payload.curve || []).map(([date, v]) => ({ date, v })) }));
+  say('마지막 갱신 ' + kst(new Date(Math.max(...units.map(u => u.sent)))) + ' (한국 시각)');
+  $('room').innerHTML = '<div class="pair">' + units.map(card).join('') + '</div>' + chartBox(units) + units.map(detail).join('');
+  open.forEach(id => { if ($(id)) $(id).open = true; });
+  drawChart(units);
+}
+
+function card(u) {
+  const late = Date.now() - u.sent > LATE_MS;
+  return `<section class="card"><div class="row between"><h2>${esc(u.name)}</h2>
+    <span class="state ${!late && u.state.ok ? 'ok' : 'bad'}">${late ? '갱신 지연' : esc(u.state.text)}</span></div>
+    <p class="muted">${esc(u.how)}</p><p class="big">${esc(u.big)}</p><p class="muted">${esc(u.big_note)}</p>
+    <dl>${u.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>`;
+}
+
+const table = (t, rows) => rows.length
+  ? `<div class="scroll"><table><thead><tr>${t.heads.map(h => `<th${h[1] ? ' class="n"' : ''}>${esc(h[0])}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map(r => '<tr>' + r.map((c, i) => `<td${t.heads[i][1] ? ' class="n"' : ''}>${esc(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>'
+  : `<p class="muted">${esc(t.empty)}</p>`;
+
+function detail(u) {
+  return `<section class="card"><h2>${esc(u.name)}</h2><p class="muted">${esc(u.note)}</p>` + u.tables.map((t, i) => {
+    const id = u.id + '-' + i, show = t.show || t.rows.length, note = t.note ? `<p class="muted" style="margin:8px 0">${esc(t.note)}</p>` : '';
+    if (t.fold) return `<details id="${id}"><summary>${esc(t.title)}</summary>${note}${table(t, t.rows)}</details>`;
+    return `<h3>${esc(t.title)}</h3>${note}${table(t, t.rows.slice(0, show))}` + (t.rows.length > show
+      ? `<details id="${id}"><summary>이전 기록 ${t.rows.length - show}건 더 보기</summary>${table(t, t.rows.slice(show))}</details>` : '');
+  }).join('') + '</section>';
+}
+
+/* 곡선 */
+const chartBox = units => units.some(b => b.curve.length > 1) ? `<section class="card"><h2>${esc(units[0].curve_title)}</h2>
+  <p class="muted">${esc(units[0].curve_note)}</p>
+  <div class="legend">${units.map(b => `<span><i class="key" style="background:${b.color}"></i>${esc(b.name)}</span>`).join('')}</div>
+  <div class="plot" id="plot"></div></section>` : '';
+
+function drawChart(units) {
+  const el = $('plot'); if (!el) return;
+  const W = el.clientWidth, H = 240, L = 46, R = 14, T = 12, B = 26;
+  const series = units.filter(b => b.curve.length), days = [...new Set(series.flatMap(b => b.curve.map(c => c.date)))].sort();
+  const vals = series.flatMap(b => b.curve.map(c => c.v)).concat(0);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const raw = Math.max(hi - lo, 0.4) / 4, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find(m => m * mag >= raw) * mag;
+  lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step; if (hi === lo) hi += step;
+  const t0 = Date.parse(days[0]), span = Date.parse(days.at(-1)) - t0 || 1;
+  const x = d => L + (Date.parse(d) - t0) / span * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let g = '';
+  for (let i = 0; i <= Math.round((hi - lo) / step); i++) { const v = lo + i * step, zero = Math.abs(v) < step / 1e6;
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${zero ? '#b9b5ac' : '#efece6'}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${zero ? 0 : sign(v, String(+Math.abs(v).toFixed(2)))}%</text>`; }
+  const ticks = [...new Set([days[0], days.length > 4 ? days[days.length >> 1] : null, days.at(-1)].filter(Boolean))];
+  ticks.forEach((d, i) => g += `<text x="${x(d)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}">${esc(d.slice(5).replace('-', '.'))}</text>`);
+  for (const b of series) { const e = b.curve.at(-1);
+    g += `<polyline fill="none" style="stroke:${b.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${b.curve.map(c => x(c.date) + ',' + y(c.v)).join(' ')}"/>
+      <circle cx="${x(e.date)}" cy="${y(e.v)}" r="4" style="fill:${b.color}" stroke="#fff" stroke-width="2"/>`; }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="날짜별 곡선. 같은 값은 아래 표에 있습니다."><g>${g}</g><g class="hover"></g></svg><div class="tip" hidden></div>`;
+  const svg = el.firstChild, hover = svg.querySelector('.hover'), tip = el.querySelector('.tip'); let at = days.length - 1;
+  const show = i => { at = i; const d = days[i], pts = series.map(b => [b, b.curve.find(c => c.date === d)]).filter(q => q[1]);
+    hover.innerHTML = `<line x1="${x(d)}" x2="${x(d)}" y1="${T}" y2="${H - B}" stroke="#b9b5ac"/>` + pts.map(([b, c]) => `<circle cx="${x(d)}" cy="${y(c.v)}" r="4" style="fill:${b.color}" stroke="#fff" stroke-width="2"/>`).join('');
+    tip.innerHTML = `<span class="muted">${esc(d)}</span>` + pts.map(([b, c]) => `<br><i class="key" style="background:${b.color}"></i><b style="font-weight:500">${pct(c.v)}</b> ${esc(b.name)}`).join('');
+    tip.hidden = false; const w = tip.offsetWidth; tip.style.left = (x(d) + 12 + w > W ? Math.max(0, x(d) - 12 - w) : x(d) + 12) + 'px'; };
+  const hide = () => { hover.innerHTML = ''; tip.hidden = true; };
+  svg.onpointermove = svg.onpointerdown = e => { const px = e.clientX - svg.getBoundingClientRect().left;
+    show(days.reduce((best, d, i) => Math.abs(x(d) - px) < Math.abs(x(days[best]) - px) ? i : best, 0)); };
+  svg.onpointerleave = svg.onblur = hide; svg.onfocus = () => show(at);
+  svg.onkeydown = e => { const m = { ArrowLeft:-1, ArrowRight:1 }[e.key]; if (m) { e.preventDefault(); show(Math.min(days.length - 1, Math.max(0, at + m))); } };
+  lastUnits = units;
+}
+let lastUnits = null, resizing;
+addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { if (lastUnits && user) drawChart(lastUnits); }, 150); });
+
+sb.auth.onAuthStateChange((_e, session) => setTimeout(() => applyAuth(session), 0));
+</script>
+</body>
+</html>
