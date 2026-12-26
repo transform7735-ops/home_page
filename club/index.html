@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라르 독서클럽</title>
+<meta name="description" content="책으로 만나, 책으로 이야기합니다. 노 알콜, 노 회식, 노 로맨스, only BOOK.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600&family=Noto+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --ink:#161616; --sub:#6b6b6b; --faint:#807d76;
+    --paper:#faf9f6; --card:#ffffff; --line:#e7e4de; --cover:#2c3a34;
+    --serif:'Noto Serif KR',Georgia,serif; --sans:'Noto Sans KR',-apple-system,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.7;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  [hidden]{display:none!important}
+  .wrap{max-width:880px;margin:0 auto;padding:0 1.5rem}
+  .home{display:inline-block;padding:1.2rem 0 0;font-size:13px;color:var(--sub);text-decoration:none}
+  .home:hover{color:var(--ink)}
+  header.wrap{text-align:center;padding-top:2.2rem;padding-bottom:2.6rem}
+  h1{font:600 clamp(32px,6vw,44px)/1.4 var(--serif)}
+  header p{color:var(--sub);font-size:15px;margin-top:.4rem}
+
+  /* 그라운드룰: 화면을 내려도 늘 위에 보인다 */
+  .rules{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff}
+  .rules ul{list-style:none;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.2rem 2rem;padding-top:.85rem;padding-bottom:.85rem;font:400 15px/1.6 var(--serif)}
+  .rules b{font-weight:600;border-bottom:1px solid #fff}
+
+  section{padding:3rem 0;border-bottom:1px solid var(--line)}
+  section:last-of-type{border-bottom:none}
+  h2{font:600 24px/1.5 var(--serif);margin-bottom:1.3rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.7rem}
+  .note{font-size:13px;color:var(--faint)}
+  .m{font-size:14px;color:var(--sub)}
+  .pre{white-space:pre-line}
+
+  .now{display:grid;grid-template-columns:150px 1fr;gap:1.8rem;align-items:center}
+  .cover{aspect-ratio:2/3;background:var(--cover);color:#f4f1e8;border-radius:3px 7px 7px 3px;padding:1.1rem .9rem;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font:600 17px/1.5 var(--serif)}
+  .cover small{font-weight:400;font-size:12px}
+  .now h3{font:600 23px/1.5 var(--serif)}
+  .now .why{margin-top:.9rem;font-size:15px}
+  .now .range{margin-top:.6rem}
+  .past{margin-top:1.3rem}
+  .past h3{font-size:14px;font-weight:500;margin-bottom:.2rem}
+  .past li{list-style:none;padding:.45rem 0;font-size:14px;color:var(--sub)}
+
+  .next h3{font:600 20px/1.5 var(--serif)}
+  dl{display:grid;grid-template-columns:3.5rem 1fr;gap:.35rem .6rem;margin-top:.8rem;font-size:15px}
+  dt{color:var(--sub)}
+  .body{margin-top:.9rem;font-size:15px}
+  .old{border-bottom:1px solid var(--line);font-size:15px}
+  .old summary{display:flex;justify-content:space-between;gap:1rem;padding:.8rem .2rem;cursor:pointer;list-style:none}
+  .old summary::-webkit-details-marker{display:none}
+  .old summary:hover .t{text-decoration:underline}
+  .old time{color:var(--faint);font-size:13px;white-space:nowrap}
+  .old .in{padding:0 .2rem 1rem}
+  .old dl{margin-top:0}
+
+  form{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+  label{font-size:13px;color:var(--sub);min-width:0}
+  label.f,.row{grid-column:1/-1}
+  input,textarea{display:block;font:inherit;font-size:16px;color:var(--ink);width:100%;margin-top:.2rem;padding:.6rem .85rem;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+  textarea{min-height:84px;resize:vertical}
+  :focus-visible{outline:2px solid var(--cover);outline-offset:2px}
+  label.check{display:flex;align-items:center;gap:.5rem;font-size:15px;color:var(--ink)}
+  label.check input{width:auto;margin:0}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:.8rem}
+  .btn{font:inherit;font-size:14px;padding:8px 18px;border-radius:99px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;flex-shrink:0}
+  .btn.line{background:transparent;color:var(--ink);border-color:var(--line)}
+  .btn.line:hover{border-color:var(--ink)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .link{font:inherit;font-size:13px;color:var(--sub);background:none;border:0;text-decoration:underline;cursor:pointer;padding:.3rem 0;margin-right:.9rem}
+
+  #sentences{margin-top:1.4rem}
+  .s{padding:1.4rem 0;border-top:1px solid var(--line)}
+  .s blockquote{font:400 19px/1.8 var(--serif);white-space:pre-line}
+  .s p{font-size:14px;color:var(--sub);margin-top:.35rem}
+
+  .admin{margin-top:1.2rem}
+  .admin form{margin-top:1rem;background:var(--card);border:1px dashed #bdb8ad;border-radius:14px;padding:1.3rem}
+  footer{padding:1rem 0 3rem;text-align:center}
+  footer form{text-align:left;max-width:520px;margin:1rem auto 0}
+  @media(max-width:560px){
+    section{padding:2.3rem 0}
+    .card{padding:1.2rem}
+    .now{grid-template-columns:96px 1fr;gap:1.1rem;align-items:start}
+    .cover{font-size:13px;padding:.7rem .6rem}
+    .now h3{font-size:19px}
+    .rules ul{gap:.1rem 1rem;font-size:14px;padding-left:.5rem;padding-right:.5rem}
+    .s blockquote{font-size:17px}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap"><a class="home" href="../">← LARMAI HOME</a></div>
+<header class="wrap">
+  <h1>라르 독서클럽</h1>
+  <p>책으로 만나, 책으로 이야기합니다.</p>
+</header>
+
+<div class="rules" role="region" aria-label="그라운드룰">
+  <ul class="wrap"><li>노 알콜</li><li>노 회식</li><li>노 로맨스</li><li><b>only BOOK</b></li></ul>
+</div>
+
+<main class="wrap">
+
+  <section id="reading">
+    <h2>이런 책을 읽고 있어요</h2>
+    <div id="books"><p class="note">불러오는 중입니다.</p></div>
+    <div class="admin" id="bookAdmin" hidden></div>
+  </section>
+
+  <section id="notice">
+    <h2>모임 공지</h2>
+    <div id="notices"><p class="note">불러오는 중입니다.</p></div>
+    <div class="admin" id="noticeAdmin" hidden></div>
+  </section>
+
+  <section id="sentence">
+    <h2>한 권 한 문장</h2>
+    <div class="card">
+      <form id="sentenceForm">
+        <label>이름 (닉네임)<input name="name" maxlength="30" autocomplete="nickname" required></label>
+        <label>책 제목<input name="book" maxlength="100" required></label>
+        <label class="f">마음에 남은 한 문장<textarea name="sentence" maxlength="500" required></textarea></label>
+        <label class="f">한 줄 소감 (선택)<input name="note" maxlength="300"></label>
+        <label class="f" id="codeLabel">모임 암호<input name="code" type="password" maxlength="20" autocomplete="off" required></label>
+        <div class="row">
+          <span class="note" id="sentenceMsg" role="status">회원만 쓰고, 남긴 글은 누구나 볼 수 있습니다.</span>
+          <button class="btn">한 문장 남기기</button>
+        </div>
+      </form>
+      <div id="sentences"></div>
+      <button class="btn line" id="more" type="button" hidden>이전 문장 더 보기</button>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <p class="note">라르 독서클럽</p>
+  <button class="link" id="ownerBtn" type="button" style="margin:0">운영자 로그인</button>
+  <p class="note" id="ownerMsg" role="status"></p>
+  <form class="card" id="loginForm" hidden>
+    <label class="f">이메일<input name="email" type="email" autocomplete="username" required></label>
+    <label class="f">비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
+    <div class="row"><a class="note" href="../diary/">비밀번호를 잊었다면 일기장에서 다시 정하기</a><button class="btn">로그인</button></div>
+  </form>
+  <form class="card" id="codeForm" hidden>
+    <label class="f">새 모임 암호 (6~20자)<input name="code" minlength="6" maxlength="20" autocomplete="off" required></label>
+    <div class="row"><span class="note" id="codeState"></span><button class="btn">모임 암호 저장</button></div>
+  </form>
+</footer>
+
+<script>
+const SB_URL = 'https://qhvkidvavuanncpbdsms.supabase.co';
+const SB_KEY = 'sb_publishable_he4sAb-KDjtrCnz6_KUfnw_qPGvuKXw'; // 공개용 키(브라우저에 노출돼도 되는 키)
+const PAGE = 10;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const day = t => new Date(t).toLocaleDateString('ko-KR', { timeZone:'Asia/Seoul' });
+const val = (form, name) => form.elements[name].value.normalize('NFC').trim();
+
+/* ───────── 방문자 화면 ───────── */
+let books = [], notices = [], sentences = [], more = false, isOwner = false;
+
+async function api(path, body) {
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { apikey: SB_KEY, ...(body && { 'Content-Type': 'application/json' }) },
+    body: body && JSON.stringify(body)
+  });
+  if (!r.ok) throw Object.assign(new Error(r.status), { status: r.status });
+  return r.json();
+}
+// 표를 아직 만들지 않았으면(404) 준비 중, 그 밖에는 불러오기 실패
+const failed = e => `<p class="note">${e.status === 404 ? '준비 중입니다.' : '불러오지 못했습니다. 잠시 후 다시 열어 주세요.'}</p>`;
+const tools = (kind, id, edit = true) => isOwner
+  ? `<div>${edit ? `<button class="link" type="button" data-edit="${kind}" data-id="${id}">고치기</button>` : ''}<button class="link" type="button" data-del="${kind}" data-id="${id}">지우기</button></div>` : '';
+
+function renderBooks() {
+  const now = books.find(b => b.is_current), past = books.filter(b => !b.is_current);
+  $('books').innerHTML = (now ? `<div class="card now">
+      <div class="cover" aria-hidden="true"><span>${esc(now.title)}</span><small>${esc(now.author)}</small></div>
+      <div>
+        <h3>${esc(now.title)}</h3>
+        <p class="m">${[now.author, now.publisher].filter(Boolean).map(esc).join(' · ')}</p>
+        ${now.reason ? `<p class="why pre">${esc(now.reason)}</p>` : ''}
+        ${now.reading_range ? `<p class="m range">이번 모임까지 ${esc(now.reading_range)}</p>` : ''}
+        ${tools('books', now.id)}
+      </div>
+    </div>` : '<p class="note">다음에 읽을 책을 고르고 있습니다.</p>')
+    + (past.length ? `<div class="past"><h3>함께 읽은 책</h3><ul>${past.map(b =>
+        `<li>『${esc(b.title)}』${b.author ? ' ' + esc(b.author) : ''}${tools('books', b.id)}</li>`).join('')}</ul></div>` : '');
+}
+
+function noticeBody(n) {
+  const facts = [['일시', n.meet_at], ['장소', n.place], ['준비', n.bring]].filter(f => f[1]);
+  return (facts.length ? `<dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '')
+    + (n.body ? `<p class="body pre">${esc(n.body)}</p>` : '') + tools('notices', n.id);
+}
+function renderNotices() {
+  const [top, ...old] = notices;
+  $('notices').innerHTML = top
+    ? `<div class="card next"><h3>${esc(top.title)}</h3>${noticeBody(top)}</div>`
+      + old.map(n => `<details class="old"><summary><span class="t">${esc(n.title)}</span><time>${day(n.created_at)}</time></summary><div class="in">${noticeBody(n)}</div></details>`).join('')
+    : '<p class="note">아직 공지가 없습니다.</p>';
+}
+
+function renderSentences() {
+  $('sentences').innerHTML = sentences.length ? sentences.map(s => `<div class="s">
+      <blockquote>“${esc(s.sentence)}”</blockquote>
+      <p>『${esc(s.book)}』 · ${esc(s.name)}${s.note ? ' · ' + esc(s.note) : ''}</p>
+      ${tools('sentences', s.id, false)}
+    </div>`).join('') : '<p class="note">첫 문장을 남겨 주세요.</p>';
+  $('more').hidden = !more;
+}
+
+const load = {
+  books: async () => { books = await api('club_books?select=*&order=id.desc'); renderBooks(); },
+  notices: async () => { notices = await api('club_notices?select=*&order=id.desc&limit=20'); renderNotices(); },
+  sentences: async older => {
+    const before = older ? `&id=lt.${sentences[sentences.length - 1].id}` : '';
+    const rows = await api(`club_sentences?select=*${before}&order=id.desc&limit=${PAGE + 1}`);
+    more = rows.length > PAGE;
+    sentences = (older ? sentences : []).concat(rows.slice(0, PAGE));
+    renderSentences();
+  }
+};
+const reload = kind => load[kind]().catch(e => { $(kind).innerHTML = failed(e); });
+['books', 'notices', 'sentences'].forEach(reload);
+
+$('more').onclick = async e => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try { await load.sentences(true); }
+  catch { $('sentenceMsg').textContent = '이전 문장을 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.'; }
+  btn.disabled = false;
+};
+
+/* 한 문장 남기기: 맞는 모임 암호는 이 기기에 기억해 다음부터 묻지 않는다 */
+const sForm = $('sentenceForm');
+function useSavedCode() {
+  const saved = localStorage.getItem('clubCode') || '';
+  sForm.elements.code.value = saved;
+  $('codeLabel').hidden = !!saved;
+}
+sForm.elements.name.value = localStorage.getItem('commentName') || '';
+useSavedCode();
+const ANSWER = {
+  no_code: '아직 모임 암호가 정해지지 않았습니다. 운영자에게 알려 주세요.',
+  wrong_code: '모임 암호가 맞지 않습니다. 다시 확인해 주세요.',
+  too_many: '틀린 암호가 너무 많이 들어와 잠시 멈췄습니다. 10분 뒤에 다시 시도해 주세요.'
+};
+sForm.onsubmit = async e => {
+  e.preventDefault();
+  const msg = $('sentenceMsg'), btn = sForm.querySelector('.btn');
+  const [name, book, sentence, note, code] = ['name', 'book', 'sentence', 'note', 'code'].map(k => val(sForm, k));
+  if (!name || !book || !sentence) { msg.textContent = '이름, 책 제목, 문장을 모두 적어 주세요.'; return; }
+  btn.disabled = true;
+  try {
+    const res = await api('rpc/club_post_sentence', { p_code: code, p_name: name, p_book: book, p_sentence: sentence, p_note: note });
+    if (res === 'ok') {
+      localStorage.setItem('clubCode', code);
+      localStorage.setItem('commentName', name);
+      sForm.elements.sentence.value = sForm.elements.note.value = '';
+      msg.textContent = '고맙습니다. 한 문장이 남겨졌습니다.';
+      await reload('sentences');
+    } else {
+      if (res === 'wrong_code') localStorage.removeItem('clubCode');
+      msg.textContent = ANSWER[res] || '저장하지 못했습니다.';
+    }
+    useSavedCode();
+    if (res === 'wrong_code') sForm.elements.code.focus();
+  } catch {
+    msg.textContent = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  }
+  btn.disabled = false;
+};
+
+/* ───────── 운영자 화면 (일기장과 같은 계정) ───────── */
+const FORMS = {
+  books: { box: 'bookAdmin', add: '새 책 올리기', fields: [
+    ['title', '책 제목', 100, 'required'], ['author', '지은이', 100], ['publisher', '출판사', 100],
+    ['reading_range', '이번 모임까지 읽을 범위 (예: 1장~5장)', 200], ['reason', '이 책을 고른 이유', 1000, 'area'],
+    ['is_current', '지금 읽는 책', 0, 'check']] },
+  notices: { box: 'noticeAdmin', add: '새 공지 올리기', fields: [
+    ['title', '공지 제목', 100, 'required'], ['meet_at', '일시', 200], ['place', '장소 (누구나 볼 수 있습니다)', 200],
+    ['bring', '준비', 200], ['body', '내용', 3000, 'area']] }
+};
+let sb = null;
+
+function closeForm(kind) {
+  $(FORMS[kind].box).innerHTML = `<button class="btn line" type="button" data-add="${kind}">${FORMS[kind].add}</button>`;
+}
+function openForm(kind, row) {
+  const box = $(FORMS[kind].box);
+  box.innerHTML = `<form>${FORMS[kind].fields.map(([k, label, max, type]) =>
+      type === 'check' ? `<label class="f check"><input type="checkbox" name="${k}" ${!row || row[k] ? 'checked' : ''}>${label}</label>`
+    : type === 'area' ? `<label class="f">${label}<textarea name="${k}" maxlength="${max}">${esc(row?.[k])}</textarea></label>`
+    : `<label>${label}<input name="${k}" maxlength="${max}" value="${esc(row?.[k])}" ${type || ''}></label>`).join('')}
+    <div class="row"><span class="note" role="status"></span><span><button class="link" type="button" data-close="${kind}">취소</button><button class="btn">저장</button></span></div></form>`;
+  const form = box.firstChild;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const btn = form.querySelector('.btn'), msg = form.querySelector('[role=status]');
+    const rec = Object.fromEntries(FORMS[kind].fields.map(([k, , , type]) => [k, type === 'check' ? form.elements[k].checked : val(form, k)]));
+    if (!rec.title) { msg.textContent = '제목을 적어 주세요.'; return; }
+    btn.disabled = true;
+    const t = sb.from('club_' + kind);
+    const { data, error } = await (row ? t.update(rec).eq('id', row.id) : t.insert(rec)).select('id');
+    btn.disabled = false;
+    if (error || !data.length) { msg.textContent = '저장하지 못했습니다. ' + (error?.message || '다시 로그인해 주세요.'); return; }
+    closeForm(kind);
+    reload(kind);
+  };
+  box.scrollIntoView({ block: 'center' });
+  form.elements.title.focus({ preventScroll: true });
+}
+
+document.addEventListener('click', async e => {
+  const d = e.target.closest('button')?.dataset;
+  if (!d) return;
+  if (d.add) openForm(d.add);
+  if (d.close) closeForm(d.close);
+  if (d.edit) openForm(d.edit, (d.edit === 'books' ? books : notices).find(r => r.id === +d.id));
+  if (d.del && confirm('지우면 되돌릴 수 없습니다. 지울까요?')) {
+    const { data, error } = await sb.from('club_' + d.del).delete().eq('id', d.id).select('id');
+    if (error || !data.length) return alert('지우지 못했습니다. 다시 로그인한 뒤 시도해 주세요.');
+    if (FORMS[d.del]) closeForm(d.del);
+    reload(d.del);
+  }
+});
+
+async function applyAuth(session) {
+  let status = {}, failedCheck = false;
+  if (session) {
+    const { data, error } = await sb.rpc('club_status');
+    failedCheck = !!error; status = data || {};
+  }
+  isOwner = !!status.owner;
+  $('ownerBtn').textContent = session ? '로그아웃' : '운영자 로그인';
+  $('ownerBtn').dataset.on = session ? '1' : '';
+  $('ownerMsg').textContent = isOwner ? '운영자로 로그인했습니다. 각 칸에서 올리고 고칠 수 있습니다.'
+    : failedCheck ? '운영자 확인을 하지 못했습니다. 독서클럽 SQL을 실행했는지 확인해 주세요.'
+    : session ? '이 계정은 독서클럽 운영자가 아닙니다.' : '';
+  $('loginForm').hidden = true;
+  $('codeForm').hidden = !isOwner;
+  $('codeState').textContent = status.code_set ? '정해져 있습니다. 새로 저장하면 이전 암호는 쓸 수 없습니다.' : '아직 정하지 않았습니다.';
+  for (const kind in FORMS) { $(FORMS[kind].box).hidden = !isOwner; closeForm(kind); }
+  ['books', 'notices', 'sentences'].forEach(reload);
+}
+
+addEventListener('DOMContentLoaded', () => {
+  if (!window.supabase) return; // 로그인 도구를 못 불러와도 방문자 화면은 그대로 보인다
+  sb = supabase.createClient(SB_URL, SB_KEY);
+  let last;
+  sb.auth.onAuthStateChange((event, session) => {
+    const id = session?.user.id || null;
+    if (id === last || (last === undefined && !id)) { last = id; return; }
+    last = id;
+    setTimeout(() => applyAuth(session)); // 콜백 안에서 바로 요청하면 supabase-js가 멈출 수 있다
+  });
+});
+$('ownerBtn').onclick = async e => {
+  if (!sb) { $('ownerMsg').textContent = '로그인 도구를 불러오지 못했습니다. 새로 고침해 주세요.'; return; }
+  if (e.currentTarget.dataset.on) return sb.auth.signOut();
+  $('loginForm').hidden = !$('loginForm').hidden;
+};
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  $('ownerMsg').textContent = '로그인 중입니다.';
+  const { error } = await sb.auth.signInWithPassword({ email: f.elements.email.value.trim(), password: f.elements.password.value });
+  if (error) $('ownerMsg').textContent = '이메일 또는 비밀번호를 확인해 주세요.';
+  else f.reset();
+};
+$('codeForm').onsubmit = async e => {
+  e.preventDefault();
+  const code = val(e.target, 'code');
+  const { error } = await sb.rpc('club_set_code', { p_code: code });
+  if (error) { $('codeState').textContent = '저장하지 못했습니다. ' + error.message; return; }
+  e.target.reset();
+  localStorage.setItem('clubCode', code);
+  useSavedCode();
+  $('codeState').textContent = '새 모임 암호를 저장했습니다. 회원에게 알려 주세요.';
+};
+</script>
+</body>
+</html>
