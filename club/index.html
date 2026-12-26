@@ -83,6 +83,7 @@
 
   .admin{margin-top:1.2rem}
   .admin form{margin-top:1rem;background:var(--card);border:1px dashed #bdb8ad;border-radius:14px;padding:1.3rem}
+  .admin.code{margin:0 0 1.2rem}
   footer{padding:1rem 0 3rem;text-align:center}
   footer form{text-align:left;max-width:520px;margin:1rem auto 0}
   @media(max-width:560px){
@@ -124,17 +125,25 @@
 
   <section id="sentence">
     <h2>한 권 한 문장</h2>
+    <div class="admin code" id="codeAdmin" hidden>
+      <form id="codeForm">
+        <label class="f">회원이 쓸 모임 암호 정하기 (6~20자)<input name="code" minlength="6" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+        <div class="row"><span class="note" id="codeState" role="status"></span><button class="btn">모임 암호 저장</button></div>
+      </form>
+    </div>
     <div class="card">
       <form id="sentenceForm">
         <label>이름 (닉네임)<input name="name" maxlength="30" autocomplete="nickname" required></label>
-        <label>책 제목<input name="book" maxlength="100" required></label>
+        <label>책 제목<input name="book" maxlength="100" autocomplete="off" required></label>
         <label class="f">마음에 남은 한 문장<textarea name="sentence" maxlength="500" required></textarea></label>
-        <label class="f">한 줄 소감 (선택)<input name="note" maxlength="300"></label>
-        <label class="f" id="codeLabel">모임 암호<input name="code" type="password" maxlength="20" autocomplete="off" required></label>
+        <label class="f">한 줄 소감 (선택)<input name="note" maxlength="300" autocomplete="off"></label>
+        <!-- type="password"로 두면 브라우저가 로그인 칸으로 보고 위의 소감 칸에 이메일을 채워 넣는다 -->
+        <label class="f" id="codeLabel">모임 암호<input name="code" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
         <div class="row">
           <span class="note" id="sentenceMsg" role="status">회원만 쓰고, 남긴 글은 누구나 볼 수 있습니다.</span>
           <button class="btn">한 문장 남기기</button>
         </div>
+        <div class="row" id="noCode" hidden><button class="btn line" type="button">운영자라면 여기서 모임 암호 정하기</button></div>
       </form>
       <div id="sentences"></div>
       <button class="btn line" id="more" type="button" hidden>이전 문장 더 보기</button>
@@ -151,10 +160,6 @@
     <label class="f">이메일<input name="email" type="email" autocomplete="username" required></label>
     <label class="f">비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
     <div class="row"><a class="note" href="../diary/">비밀번호를 잊었다면 일기장에서 다시 정하기</a><button class="btn">로그인</button></div>
-  </form>
-  <form class="card" id="codeForm" hidden>
-    <label class="f">새 모임 암호 (6~20자)<input name="code" minlength="6" maxlength="20" autocomplete="off" required></label>
-    <div class="row"><span class="note" id="codeState"></span><button class="btn">모임 암호 저장</button></div>
   </form>
 </footer>
 
@@ -255,7 +260,7 @@ function useSavedCode() {
 sForm.elements.name.value = localStorage.getItem('commentName') || '';
 useSavedCode();
 const ANSWER = {
-  no_code: '아직 모임 암호가 정해지지 않았습니다. 운영자에게 알려 주세요.',
+  no_code: '아직 모임 암호가 정해지지 않아 저장하지 못했습니다. 운영자가 암호를 정하면 쓸 수 있습니다.',
   wrong_code: '모임 암호가 맞지 않습니다. 다시 확인해 주세요.',
   too_many: '틀린 암호가 너무 많이 들어와 잠시 멈췄습니다. 10분 뒤에 다시 시도해 주세요.'
 };
@@ -277,6 +282,7 @@ sForm.onsubmit = async e => {
       if (res === 'wrong_code') localStorage.removeItem('clubCode');
       msg.textContent = ANSWER[res] || '저장하지 못했습니다.';
     }
+    $('noCode').hidden = res !== 'no_code';
     useSavedCode();
     if (res === 'wrong_code') sForm.elements.code.focus();
   } catch {
@@ -284,6 +290,15 @@ sForm.onsubmit = async e => {
   }
   btn.disabled = false;
 };
+
+// 운영자로 로그인했으면 암호 칸으로, 아니면 로그인 칸으로 데려간다
+function goSetCode() {
+  if (!isOwner) $('loginForm').hidden = false;
+  const input = isOwner ? $('codeForm').elements.code : $('loginForm').elements.email;
+  input.scrollIntoView({ block: 'center' });
+  input.focus({ preventScroll: true });
+}
+$('noCode').onclick = goSetCode;
 
 /* ───────── 운영자 화면 (일기장과 같은 계정) ───────── */
 const FORMS = {
@@ -352,10 +367,11 @@ async function applyAuth(session) {
     : failedCheck ? '운영자 확인을 하지 못했습니다. 독서클럽 SQL을 실행했는지 확인해 주세요.'
     : session ? '이 계정은 독서클럽 운영자가 아닙니다.' : '';
   $('loginForm').hidden = true;
-  $('codeForm').hidden = !isOwner;
+  $('codeAdmin').hidden = !isOwner;
   $('codeState').textContent = status.code_set ? '정해져 있습니다. 새로 저장하면 이전 암호는 쓸 수 없습니다.' : '아직 정하지 않았습니다.';
   for (const kind in FORMS) { $(FORMS[kind].box).hidden = !isOwner; closeForm(kind); }
-  ['books', 'notices', 'sentences'].forEach(reload);
+  await Promise.all(['books', 'notices', 'sentences'].map(reload));
+  if (isOwner && !status.code_set) goSetCode();
 }
 
 addEventListener('DOMContentLoaded', () => {
@@ -390,6 +406,8 @@ $('codeForm').onsubmit = async e => {
   e.target.reset();
   localStorage.setItem('clubCode', code);
   useSavedCode();
+  $('noCode').hidden = true;
+  $('sentenceMsg').textContent = '모임 암호가 정해졌습니다. 이제 한 문장을 남길 수 있습니다.';
   $('codeState').textContent = '새 모임 암호를 저장했습니다. 회원에게 알려 주세요.';
 };
 </script>
