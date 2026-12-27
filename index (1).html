@@ -108,7 +108,7 @@
       <div class="clock" id="clock">00:00:00</div>
       <div class="today-date" id="today-date"></div>
     </div>
-    <div class="quote-area" data-owner hidden>
+    <div class="quote-area">
       <div class="quote-label"><i class="ti ti-quote" style="font-size:13px"></i> 오늘의 명언</div>
       <div class="quote-display" id="header-quote">명언을 추가해보세요!</div>
       <button onclick="showNextQuote()" style="margin-top:6px;padding:3px 10px;font-size:11px;border-radius:99px">
@@ -153,15 +153,15 @@
         <div id="todo-list"></div>
       </div>
 
-      <div class="section" data-owner hidden>
+      <div class="section">
         <div class="section-title">
           <i class="ti ti-bulb" style="font-size:18px;color:#BA7517"></i>
-          명언 관리
-          <button onclick="toggleQuoteForm()" style="margin-left:auto;padding:5px 12px;font-size:12px">
+          명언
+          <button data-owner hidden onclick="toggleQuoteForm()" style="margin-left:auto;padding:5px 12px;font-size:12px">
             <i class="ti ti-plus" style="font-size:13px;vertical-align:-1px"></i> 추가
           </button>
         </div>
-        <div id="quote-add-area" style="display:none;margin-bottom:12px">
+        <div id="quote-add-area" data-owner hidden style="display:none;margin-bottom:12px">
           <textarea id="quote-text-input" maxlength="2000" placeholder="명언 내용을 입력하세요" rows="2" style="margin-bottom:6px;resize:none"></textarea>
           <div class="row">
             <input type="text" id="quote-author-input" placeholder="출처 / 저자 (선택)">
@@ -252,7 +252,7 @@ function updateClock() {
 
 function showNextQuote() {
   const el = document.getElementById('header-quote');
-  if (!quotes.length) { el.textContent = '명언을 추가해보세요!'; return; }
+  if (!quotes.length) { el.textContent = user ? '명언을 추가해보세요!' : '아직 등록한 명언이 없습니다'; return; }
   let idx = Math.floor(Math.random() * quotes.length);
   if (quotes.length > 1 && idx === currentQuoteIdx) idx = (idx + 1) % quotes.length;
   currentQuoteIdx = idx;
@@ -350,12 +350,12 @@ function toggleQuoteForm() {
 function renderQuoteList() {
   const el = document.getElementById('quote-list');
   if (!quotes.length) {
-    el.innerHTML = `<div class="empty" style="padding:1rem"><i class="ti ti-quote" style="font-size:20px;display:block;margin-bottom:4px"></i>명언을 추가해보세요</div>`;
+    el.innerHTML = `<div class="empty" style="padding:1rem"><i class="ti ti-quote" style="font-size:20px;display:block;margin-bottom:4px"></i>${user ? '명언을 추가해보세요' : '아직 등록한 명언이 없습니다'}</div>`;
     return;
   }
   el.innerHTML = quotes.map(q => `<div class="quote-list-item">
     <span style="flex:1;color:#555">"${esc(q.text)}"${q.author ? ` <span style="color:#aaa">— ${esc(q.author)}</span>` : ''}</span>
-    <button class="del-btn" onclick="deleteQuote('${q.id}')"><i class="ti ti-trash" style="font-size:13px"></i></button>
+    ${user ? `<button class="del-btn" aria-label="삭제" onclick="deleteQuote('${q.id}')"><i class="ti ti-trash" style="font-size:13px"></i></button>` : ''}
   </div>`).join('');
 }
 
@@ -391,7 +391,7 @@ async function loadAll() {
   const read = (table, cols) => sb.from(table).select(cols).order('created_at').order('id');
   const results = await Promise.all(user
     ? [read('dashboard_todos', 'id,text,done,is_public'), read('dashboard_quotes', 'id,text,author'), read('dashboard_projects', 'id,name,description,link,status')]
-    : [read('dashboard_todos', 'id,text,done,is_public').eq('is_public', true)]);
+    : [read('dashboard_todos', 'id,text,done,is_public').eq('is_public', true), read('dashboard_quotes', 'id,text,author')]);
   if (seq !== loadSeq) return; // 더 나중에 시작한 읽기가 있으면 그 결과를 쓴다
   const failed = results.find(r => r.error);
   if (failed) return say('내용을 불러오지 못했습니다: ' + failed.error.message);
