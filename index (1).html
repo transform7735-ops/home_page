@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>나의 대시보드</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f3;color:#1a1a1a;min-height:100vh;padding:1.25rem}
@@ -60,6 +61,19 @@
   .quote-list-item:last-child{border-bottom:none}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
   @media(max-width:640px){.grid{grid-template-columns:1fr}.quote-area{text-align:left}.quote-label{justify-content:flex-start}}
+  [hidden]{display:none!important}
+  .grid.guest{grid-template-columns:1fr}
+  .account{display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;color:#888;margin-bottom:.75rem}
+  .account button{font-size:12px;padding:3px 10px}
+  .login-note{font-size:13px;color:#666;margin-bottom:10px;line-height:1.6}
+  .login-row{display:flex;gap:8px;flex-wrap:wrap}
+  .login-row input{flex:1 1 180px;width:auto}
+  .message{font-size:13px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;margin-bottom:1rem}
+  .check{display:flex;align-items:center;gap:6px;font-size:13px;color:#666;flex-shrink:0;cursor:pointer}
+  .check input{width:16px;height:16px;accent-color:#378ADD}
+  .todo-text{overflow-wrap:anywhere;min-width:0}
+  .vis-btn{font-size:11px;padding:3px 9px;border-radius:99px;color:#6b7280;flex-shrink:0}
+  .vis-btn.pub{background:#dcfce7;border-color:#86efac;color:#166534}
   .news-tabs{flex-wrap:wrap;row-gap:6px}
   .tab.news-tab{padding:5px 10px}
   .news-item{display:block;padding:10px 0;border-bottom:1px solid #f0f0f0;text-decoration:none;color:inherit}
@@ -75,12 +89,26 @@
 <body>
 <div class="container">
 
+  <div class="account" id="account" hidden>
+    <span id="who"></span>
+    <button onclick="logout()">로그아웃</button>
+  </div>
+  <form class="section" id="login" hidden onsubmit="event.preventDefault(); login()">
+    <p class="login-note">주인은 일기장과 같은 이메일·비밀번호로 로그인하세요. 할 일과 명언이 저장되고 어느 기기에서나 보입니다. <a href="diary/">비밀번호를 잊었어요</a></p>
+    <div class="login-row">
+      <input id="email" type="email" placeholder="이메일 주소" aria-label="이메일 주소" autocomplete="username" required>
+      <input id="password" type="password" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password" required>
+      <button class="btn-primary">로그인</button>
+    </div>
+  </form>
+  <div class="message" id="message" role="status" hidden></div>
+
   <div class="header-bar">
     <div>
       <div class="clock" id="clock">00:00:00</div>
       <div class="today-date" id="today-date"></div>
     </div>
-    <div class="quote-area">
+    <div class="quote-area" data-owner hidden>
       <div class="quote-label"><i class="ti ti-quote" style="font-size:13px"></i> 오늘의 명언</div>
       <div class="quote-display" id="header-quote">명언을 추가해보세요!</div>
       <button onclick="showNextQuote()" style="margin-top:6px;padding:3px 10px;font-size:11px;border-radius:99px">
@@ -89,9 +117,9 @@
     </div>
   </div>
 
-  <div class="grid">
+  <div class="grid guest" id="grid">
 
-    <div>
+    <div data-owner hidden>
       <div class="section">
         <div class="section-title">
           <i class="ti ti-code" style="font-size:18px;color:#378ADD"></i>
@@ -117,14 +145,15 @@
           오늘 할 일
           <span id="todo-count" style="font-size:12px;color:#aaa;font-weight:400;margin-left:auto"></span>
         </div>
-        <div class="row" style="margin-bottom:12px">
-          <input type="text" id="todo-input" placeholder="할 일 입력 후 Enter" style="flex:1" onkeydown="if(event.key==='Enter')addTodo()">
-          <button onclick="addTodo()" class="btn-primary"><i class="ti ti-plus"></i></button>
-        </div>
+        <form class="row" style="margin-bottom:12px" data-owner hidden onsubmit="event.preventDefault(); addTodo()">
+          <input type="text" id="todo-input" placeholder="할 일 입력 후 Enter" aria-label="할 일" maxlength="500" style="flex:1;min-width:0">
+          <label class="check"><input type="checkbox" id="todo-public"> 공개</label>
+          <button class="btn-primary" aria-label="할 일 추가"><i class="ti ti-plus"></i></button>
+        </form>
         <div id="todo-list"></div>
       </div>
 
-      <div class="section">
+      <div class="section" data-owner hidden>
         <div class="section-title">
           <i class="ti ti-bulb" style="font-size:18px;color:#BA7517"></i>
           명언 관리
@@ -133,7 +162,7 @@
           </button>
         </div>
         <div id="quote-add-area" style="display:none;margin-bottom:12px">
-          <textarea id="quote-text-input" placeholder="명언 내용을 입력하세요" rows="2" style="margin-bottom:6px;resize:none"></textarea>
+          <textarea id="quote-text-input" maxlength="2000" placeholder="명언 내용을 입력하세요" rows="2" style="margin-bottom:6px;resize:none"></textarea>
           <div class="row">
             <input type="text" id="quote-author-input" placeholder="출처 / 저자 (선택)">
             <button onclick="addQuote()" class="btn-primary">저장</button>
@@ -162,7 +191,7 @@
     <div class="modal-title">프로젝트 추가</div>
     <div class="form-row">
       <label class="form-label">프로젝트 이름 *</label>
-      <input type="text" id="p-name" placeholder="예: 포트폴리오 웹사이트">
+      <input type="text" id="p-name" maxlength="200" placeholder="예: 포트폴리오 웹사이트">
     </div>
     <div class="form-row">
       <label class="form-label">설명</label>
@@ -193,9 +222,15 @@ const LS = {
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 };
 
-let projects = LS.get('dash_projects') || [];
-let todos = LS.get('dash_todos') || [];
-let quotes = LS.get('dash_quotes') || [];
+// 할 일·명언·프로젝트는 일기장과 같은 Supabase에 저장한다. 설정: dashboard/supabase-setup.sql
+const SB_URL = 'https://qhvkidvavuanncpbdsms.supabase.co';
+const SB_KEY = 'sb_publishable_he4sAb-KDjtrCnz6_KUfnw_qPGvuKXw'; // 공개용 키(브라우저에 노출돼도 되는 키)
+const sb = window.supabase ? supabase.createClient(SB_URL, SB_KEY) : null;
+
+let user = null;
+let projects = [];
+let todos = [];
+let quotes = [];
 let currentFilter = 'all';
 let currentQuoteIdx = -1;
 
@@ -233,19 +268,18 @@ function renderProjects() {
     return;
   }
   list.innerHTML = filtered.map(p => {
-    const ri = projects.indexOf(p);
     return `<div class="project-card">
       <div class="proj-top">
         <span class="proj-name">${esc(p.name)}</span>
         <div style="display:flex;align-items:center;gap:6px">
           <span class="badge ${statusClass[p.status]||'badge-wait'}">${p.status}</span>
-          <button class="del-btn" onclick="deleteProject(${ri})"><i class="ti ti-trash" style="font-size:14px"></i></button>
+          <button class="del-btn" onclick="deleteProject('${p.id}')"><i class="ti ti-trash" style="font-size:14px"></i></button>
         </div>
       </div>
-      ${p.desc ? `<div class="proj-desc">${esc(p.desc)}</div>` : ''}
+      ${p.description ? `<div class="proj-desc">${esc(p.description)}</div>` : ''}
       <div class="proj-footer">
         ${p.link ? `<a href="${esc(p.link)}" class="github-link" target="_blank" rel="noopener"><i class="ti ti-brand-github" style="font-size:14px"></i> GitHub</a>` : ''}
-        <select class="status-select" onchange="changeStatus(${ri},this.value)">
+        <select class="status-select" onchange="changeStatus('${p.id}',this.value)">
           <option ${p.status==='진행중'?'selected':''}>진행중</option>
           <option ${p.status==='대기'?'selected':''}>대기</option>
           <option ${p.status==='완료'?'selected':''}>완료</option>
@@ -269,45 +303,44 @@ function closeProjModal() {
   document.getElementById('p-status').value = '진행중';
 }
 
-function saveProject() {
-  const name = document.getElementById('p-name').value.trim();
-  if (!name) return;
-  projects.push({ name, desc: document.getElementById('p-desc').value.trim(), link: document.getElementById('p-link').value.trim(), status: document.getElementById('p-status').value });
-  LS.set('dash_projects', projects);
-  closeProjModal();
-  renderProjects();
+async function saveProject() {
+  const val = id => document.getElementById(id).value.trim();
+  if (!val('p-name')) return;
+  const ok = await write(sb.from('dashboard_projects').insert({ name: val('p-name'), description: val('p-desc'), link: val('p-link'), status: val('p-status') }));
+  if (ok) closeProjModal();
 }
 
-function deleteProject(i) { projects.splice(i, 1); LS.set('dash_projects', projects); renderProjects(); }
-function changeStatus(i, v) { projects[i].status = v; LS.set('dash_projects', projects); renderProjects(); }
+const deleteProject = id => write(sb.from('dashboard_projects').delete().eq('id', id));
+const changeStatus = (id, status) => write(sb.from('dashboard_projects').update({ status }).eq('id', id));
 
 function renderTodos() {
   const list = document.getElementById('todo-list');
   const done = todos.filter(t => t.done).length;
   document.getElementById('todo-count').textContent = todos.length ? `${done}/${todos.length} 완료` : '';
   if (!todos.length) {
-    list.innerHTML = `<div class="empty"><i class="ti ti-check" style="font-size:24px;display:block;margin-bottom:6px"></i>할 일을 추가해보세요</div>`;
+    list.innerHTML = `<div class="empty"><i class="ti ti-check" style="font-size:24px;display:block;margin-bottom:6px"></i>${user ? '할 일을 추가해보세요' : '공개한 할 일이 없습니다'}</div>`;
     return;
   }
-  list.innerHTML = todos.map((t, i) => `<div class="todo-item">
-    <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo(${i})">
+  list.innerHTML = todos.map(t => `<div class="todo-item">
+    <input type="checkbox" aria-label="완료" ${t.done ? 'checked' : ''} ${user ? `onchange="updateTodo('${t.id}', { done: this.checked })"` : 'disabled'}>
     <span class="todo-text${t.done ? ' done' : ''}">${esc(t.text)}</span>
-    <button class="del-btn" onclick="deleteTodo(${i})"><i class="ti ti-x" style="font-size:13px"></i></button>
+    ${user ? `<button class="vis-btn${t.is_public ? ' pub' : ''}" title="누르면 ${t.is_public ? '비공개' : '공개'}로 바뀝니다" onclick="updateTodo('${t.id}', { is_public: ${!t.is_public} })">${t.is_public ? '공개' : '비공개'}</button>
+    <button class="del-btn" aria-label="삭제" onclick="deleteTodo('${t.id}')"><i class="ti ti-x" style="font-size:13px"></i></button>` : ''}
   </div>`).join('');
 }
 
-function addTodo() {
-  const inp = document.getElementById('todo-input');
-  const v = inp.value.trim();
-  if (!v) return;
-  todos.push({ text: v, done: false });
-  LS.set('dash_todos', todos);
+async function addTodo() {
+  const inp = document.getElementById('todo-input'), pub = document.getElementById('todo-public');
+  const text = inp.value.trim();
+  if (!text) return;
   inp.value = '';
-  renderTodos();
+  const ok = await write(sb.from('dashboard_todos').insert({ text, is_public: pub.checked }));
+  if (ok) pub.checked = false;
+  else if (!inp.value) inp.value = text; // 저장하지 못했으면 적은 글을 돌려놓는다
 }
 
-function toggleTodo(i) { todos[i].done = !todos[i].done; LS.set('dash_todos', todos); renderTodos(); }
-function deleteTodo(i) { todos.splice(i, 1); LS.set('dash_todos', todos); renderTodos(); }
+const updateTodo = (id, change) => write(sb.from('dashboard_todos').update(change).eq('id', id));
+const deleteTodo = id => write(sb.from('dashboard_todos').delete().eq('id', id));
 
 function toggleQuoteForm() {
   const a = document.getElementById('quote-add-area');
@@ -320,26 +353,111 @@ function renderQuoteList() {
     el.innerHTML = `<div class="empty" style="padding:1rem"><i class="ti ti-quote" style="font-size:20px;display:block;margin-bottom:4px"></i>명언을 추가해보세요</div>`;
     return;
   }
-  el.innerHTML = quotes.map((q, i) => `<div class="quote-list-item">
+  el.innerHTML = quotes.map(q => `<div class="quote-list-item">
     <span style="flex:1;color:#555">"${esc(q.text)}"${q.author ? ` <span style="color:#aaa">— ${esc(q.author)}</span>` : ''}</span>
-    <button class="del-btn" onclick="deleteQuote(${i})"><i class="ti ti-trash" style="font-size:13px"></i></button>
+    <button class="del-btn" onclick="deleteQuote('${q.id}')"><i class="ti ti-trash" style="font-size:13px"></i></button>
   </div>`).join('');
 }
 
-function addQuote() {
-  const t = document.getElementById('quote-text-input').value.trim();
-  const a = document.getElementById('quote-author-input').value.trim();
-  if (!t) return;
-  quotes.push({ text: t, author: a });
-  LS.set('dash_quotes', quotes);
-  document.getElementById('quote-text-input').value = '';
-  document.getElementById('quote-author-input').value = '';
+async function addQuote() {
+  const t = document.getElementById('quote-text-input'), a = document.getElementById('quote-author-input');
+  if (!t.value.trim()) return;
+  const ok = await write(sb.from('dashboard_quotes').insert({ text: t.value.trim(), author: a.value.trim() }));
+  if (!ok) return;
+  t.value = a.value = '';
   document.getElementById('quote-add-area').style.display = 'none';
-  renderQuoteList();
-  showNextQuote();
 }
 
-function deleteQuote(i) { quotes.splice(i, 1); LS.set('dash_quotes', quotes); renderQuoteList(); showNextQuote(); }
+const deleteQuote = id => write(sb.from('dashboard_quotes').delete().eq('id', id));
+
+// ===== 저장과 로그인 =====
+function say(text) {
+  const el = document.getElementById('message');
+  el.textContent = text || '';
+  el.hidden = !text;
+}
+
+// 저장·수정·삭제를 하고 화면을 새로 읽는다. 실패하면 조용히 넘기지 않고 알린다.
+async function write(query) {
+  const { error } = await query;
+  await loadAll();
+  if (error) say('저장하지 못했습니다: ' + error.message);
+  return !error;
+}
+
+let loadSeq = 0;
+async function loadAll() {
+  const seq = ++loadSeq;
+  const read = (table, cols) => sb.from(table).select(cols).order('created_at').order('id');
+  const results = await Promise.all(user
+    ? [read('dashboard_todos', 'id,text,done,is_public'), read('dashboard_quotes', 'id,text,author'), read('dashboard_projects', 'id,name,description,link,status')]
+    : [read('dashboard_todos', 'id,text,done,is_public').eq('is_public', true)]);
+  if (seq !== loadSeq) return; // 더 나중에 시작한 읽기가 있으면 그 결과를 쓴다
+  const failed = results.find(r => r.error);
+  if (failed) return say('내용을 불러오지 못했습니다: ' + failed.error.message);
+  say('');
+  const shown = quotes[currentQuoteIdx]?.id;
+  [todos, quotes, projects] = [results[0].data, results[1]?.data || [], results[2]?.data || []];
+  renderTodos();
+  renderQuoteList();
+  renderProjects();
+  currentQuoteIdx = quotes.findIndex(q => q.id === shown);
+  if (currentQuoteIdx < 0) showNextQuote();
+}
+
+// 예전에 이 브라우저에만 저장했던 내용을 로그인한 뒤 한 번 옮긴다(할 일은 비공개로).
+async function moveOldData() {
+  const jobs = [
+    ['dash_todos', 'dashboard_todos', t => ({ text: t.text.slice(0, 500), done: !!t.done })],
+    ['dash_quotes', 'dashboard_quotes', q => ({ text: q.text.slice(0, 2000), author: q.author || '' })],
+    ['dash_projects', 'dashboard_projects', p => ({ name: p.name.slice(0, 200), description: p.desc || '', link: p.link || '', status: p.status })]
+  ];
+  for (const [key, table, convert] of jobs) {
+    const old = LS.get(key);
+    if (!old?.length) continue;
+    localStorage.removeItem(key); // 다른 탭이 같은 내용을 또 옮기지 않게 먼저 비운다
+    // 한꺼번에 넣어도 적은 순서가 남도록 시각을 조금씩 다르게 준다
+    const rows = old.map((x, i) => ({ ...convert(x), created_at: new Date(Date.now() - (old.length - i) * 1000).toISOString() }));
+    const { error } = await sb.from(table).insert(rows);
+    if (error) LS.set(key, old);
+  }
+}
+
+async function login() {
+  const pw = document.getElementById('password');
+  say('로그인 중…');
+  const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('email').value.trim(), password: pw.value });
+  if (error) return say(/invalid/i.test(error.message) ? '이메일 또는 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다: ' + error.message);
+  pw.value = '';
+}
+
+const logout = () => sb.auth.signOut();
+
+async function applyUser(next) {
+  user = next;
+  todos = []; quotes = []; projects = [];
+  document.querySelectorAll('[data-owner]').forEach(el => { el.hidden = !user; });
+  document.getElementById('grid').classList.toggle('guest', !user);
+  document.getElementById('login').hidden = !!user;
+  document.getElementById('account').hidden = !user;
+  document.getElementById('who').textContent = user ? user.email : '';
+  if (user) await moveOldData();
+  await loadAll();
+}
+
+if (sb) {
+  let known; // 탭을 오갈 때마다 같은 로그인 알림이 다시 오므로, 사람이 바뀔 때만 반영한다
+  sb.auth.onAuthStateChange((event, session) => {
+    const id = session?.user.id || null;
+    if (id === known) return;
+    known = id;
+    setTimeout(() => applyUser(session?.user || null)); // 알림 처리 안에서 바로 요청하면 멈출 수 있다
+  });
+  // 다른 기기에서 적은 내용이 화면으로 돌아왔을 때 보이게 한다
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && known !== undefined) loadAll(); });
+} else {
+  say('저장 기능을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.');
+}
 
 // ===== 스몰토크 뉴스 (조관일 작가 '주여 신식의사가 천생연분이오') =====
 const NEWS_TOPICS = [
@@ -489,10 +607,6 @@ loadNews(currentNewsTopic);
 document.getElementById('today-date').textContent = formatDate();
 updateClock();
 setInterval(updateClock, 1000);
-renderProjects();
-renderTodos();
-renderQuoteList();
-showNextQuote();
 </script>
 </body>
 </html>
