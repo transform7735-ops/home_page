@@ -65,7 +65,10 @@
   .grid.guest{grid-template-columns:1fr}
   .board-link{font-size:12px;font-weight:400;color:#1d4ed8;text-decoration:none;white-space:nowrap}
   .board-link:hover{text-decoration:underline}
-  .account{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;color:#888;margin-bottom:.75rem}
+  .topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin-bottom:.75rem}
+  .home-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:#1a1a1a;text-decoration:none;background:#fff;border:1px solid #ddd;border-radius:99px;padding:6px 14px}
+  .home-link:hover{background:#f0f0f0}
+  .account{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;color:#888}
   .account button{font-size:12px;padding:3px 10px}
   .login-note{font-size:13px;color:#666;margin-bottom:10px;line-height:1.6}
   .login-row{display:flex;gap:8px;flex-wrap:wrap}
@@ -91,10 +94,13 @@
 <body>
 <div class="container">
 
-  <div class="account" id="account" hidden>
-    <span id="saved"></span>
-    <span id="who"></span>
-    <button onclick="logout()">로그아웃</button>
+  <div class="topbar">
+    <a class="home-link" href="./"><i class="ti ti-home" style="font-size:16px"></i> LARMAI HOME</a>
+    <div class="account" id="account" hidden>
+      <span id="saved"></span>
+      <span id="who"></span>
+      <button onclick="logout()">로그아웃</button>
+    </div>
   </div>
   <form class="section" id="login" hidden onsubmit="event.preventDefault(); login()">
     <p class="login-note">주인은 일기장과 같은 이메일·비밀번호로 로그인하세요. 할 일과 명언이 저장되고 어느 기기에서나 보입니다. <a href="diary/">비밀번호를 잊었어요</a></p>
