@@ -70,9 +70,18 @@
   <section id="editor" class="card hidden">
     <div class="row">
       <input id="f-date" type="date" class="auto" style="max-width:170px">
-      <select id="f-mood" class="auto" style="max-width:90px">
-        <option value="">기분</option><option>😊</option><option>😌</option><option>🔥</option>
-        <option>🤔</option><option>😢</option><option>⛳</option><option>📚</option>
+      <select id="f-mood" class="auto" style="max-width:180px" aria-label="오늘의 감정">
+        <option value="">오늘의 감정</option>
+        <optgroup label="긍정 감정">
+          <option>관심 있는</option><option>신나는</option><option>강인한</option><option>열정적인</option>
+          <option>자랑스러운</option><option>정신이 맑게 깨어 있는</option><option>영감 받은</option>
+          <option>단호한</option><option>집중하는</option><option>활기찬</option>
+        </optgroup>
+        <optgroup label="부정 감정">
+          <option>괴로운</option><option>화난</option><option>죄책감 드는</option><option>겁에 질린</option>
+          <option>적대적인</option><option>짜증 난</option><option>부끄러운</option><option>두려운</option>
+          <option>조바심 나는</option><option>불안한</option>
+        </optgroup>
       </select>
       <input id="f-title" type="text" placeholder="제목">
     </div>
@@ -178,7 +187,7 @@ function render() {
   const list = rows.filter(r => !kw || (r.title + r.body).includes(kw));
   $('list').innerHTML = list.length ? list.map(r => `
     <article class="card entry" id="e-${r.id}">
-      <div class="muted">${r.entry_date} ${esc(r.mood)}
+      <div class="muted">${r.entry_date}${r.mood ? ' · ' + esc(r.mood) : ''}
         ${user ? `<span class="badge ${r.is_public ? 'pub' : ''}">${r.is_public ? '공개' : '비공개'}</span>` : ''}</div>
       <h3>${esc(r.title) || '(제목 없음)'}</h3>
       <div class="body">${esc(r.body)}</div>
@@ -201,6 +210,8 @@ function resetForm() {
 function edit(id) {
   const r = rows.find(x => x.id === id); if (!r) return;
   editingId = id;
+  // 예전에 이모티콘으로 저장한 기분도 고칠 때 그대로 보이게 목록에 잠시 넣어 둡니다.
+  if (r.mood && ![...$('f-mood').options].some(o => o.value === r.mood)) $('f-mood').add(new Option(r.mood, r.mood));
   $('f-date').value = r.entry_date; $('f-mood').value = r.mood || ''; $('f-title').value = r.title;
   $('f-body').value = r.body; $('f-public').checked = r.is_public;
   $('cancelBtn').classList.remove('hidden');
