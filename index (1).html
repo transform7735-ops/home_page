@@ -63,7 +63,9 @@
   @media(max-width:640px){.grid{grid-template-columns:1fr}.quote-area{text-align:left}.quote-label{justify-content:flex-start}}
   [hidden]{display:none!important}
   .grid.guest{grid-template-columns:1fr}
-  .account{display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;color:#888;margin-bottom:.75rem}
+  .board-link{font-size:12px;font-weight:400;color:#1d4ed8;text-decoration:none;white-space:nowrap}
+  .board-link:hover{text-decoration:underline}
+  .account{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;color:#888;margin-bottom:.75rem}
   .account button{font-size:12px;padding:3px 10px}
   .login-note{font-size:13px;color:#666;margin-bottom:10px;line-height:1.6}
   .login-row{display:flex;gap:8px;flex-wrap:wrap}
@@ -90,6 +92,7 @@
 <div class="container">
 
   <div class="account" id="account" hidden>
+    <span id="saved"></span>
     <span id="who"></span>
     <button onclick="logout()">로그아웃</button>
   </div>
@@ -143,6 +146,7 @@
         <div class="section-title">
           <i class="ti ti-checkbox" style="font-size:18px;color:#1D9E75"></i>
           오늘 할 일
+          <a class="board-link" href="dashboard/#todos">저장 목록 보기</a>
           <span id="todo-count" style="font-size:12px;color:#aaa;font-weight:400;margin-left:auto"></span>
         </div>
         <form class="row" style="margin-bottom:12px" data-owner hidden onsubmit="event.preventDefault(); addTodo()">
@@ -157,6 +161,7 @@
         <div class="section-title">
           <i class="ti ti-bulb" style="font-size:18px;color:#BA7517"></i>
           명언
+          <a class="board-link" href="dashboard/#quotes">저장 목록 보기</a>
           <button data-owner hidden onclick="toggleQuoteForm()" style="margin-left:auto;padding:5px 12px;font-size:12px">
             <i class="ti ti-plus" style="font-size:13px;vertical-align:-1px"></i> 추가
           </button>
@@ -396,6 +401,7 @@ async function loadAll() {
   const failed = results.find(r => r.error);
   if (failed) return say('내용을 불러오지 못했습니다: ' + failed.error.message);
   say('');
+  document.getElementById('saved').textContent = '서버 저장 확인 ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
   const shown = quotes[currentQuoteIdx]?.id;
   [todos, quotes, projects] = [results[0].data, results[1]?.data || [], results[2]?.data || []];
   renderTodos();
@@ -412,6 +418,7 @@ async function moveOldData() {
     ['dash_quotes', 'dashboard_quotes', q => ({ text: q.text.slice(0, 2000), author: q.author || '' })],
     ['dash_projects', 'dashboard_projects', p => ({ name: p.name.slice(0, 200), description: p.desc || '', link: p.link || '', status: p.status })]
   ];
+  let failed = '';
   for (const [key, table, convert] of jobs) {
     const old = LS.get(key);
     if (!old?.length) continue;
@@ -419,8 +426,9 @@ async function moveOldData() {
     // 한꺼번에 넣어도 적은 순서가 남도록 시각을 조금씩 다르게 준다
     const rows = old.map((x, i) => ({ ...convert(x), created_at: new Date(Date.now() - (old.length - i) * 1000).toISOString() }));
     const { error } = await sb.from(table).insert(rows);
-    if (error) LS.set(key, old);
+    if (error) { LS.set(key, old); failed = error.message; }
   }
+  return failed;
 }
 
 async function login() {
@@ -441,8 +449,9 @@ async function applyUser(next) {
   document.getElementById('login').hidden = !!user;
   document.getElementById('account').hidden = !user;
   document.getElementById('who').textContent = user ? user.email : '';
-  if (user) await moveOldData();
+  const failed = user ? await moveOldData() : '';
   await loadAll();
+  if (failed) say('이 브라우저에만 있던 내용을 서버로 옮기지 못했습니다. 내용은 이 브라우저에 그대로 있습니다: ' + failed);
 }
 
 if (sb) {

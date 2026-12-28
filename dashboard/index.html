@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>할 일·명언 저장 목록</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f3;color:#1a1a1a;padding:1.25rem;line-height:1.6}
+  .container{max-width:900px;margin:0 auto}
+  a{color:#1d4ed8;text-decoration:none}
+  a:hover{text-decoration:underline}
+  h1{font-size:20px;font-weight:600;margin:.5rem 0 1rem}
+  .box{background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem}
+  .status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+  .status button{margin-left:auto}
+  .warn{background:#fffbeb;border-color:#fde68a;color:#92400e;font-size:14px}
+  .muted{font-size:13px;color:#777}
+  button,input{font:inherit;font-size:14px;border:1px solid #ddd;border-radius:8px;padding:7px 14px;background:#fff;color:#1a1a1a}
+  button{cursor:pointer}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:.75rem}
+  .bar input{flex:1 1 180px;min-width:0}
+  .bar button[aria-selected=true]{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8;font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{font-size:12px;font-weight:500;color:#777;text-align:left;border-bottom:1px solid #ddd;padding:8px 6px;white-space:nowrap}
+  td{border-bottom:1px solid #f0f0f0;padding:10px 6px;vertical-align:top}
+  td.text{width:100%;overflow-wrap:anywhere}
+  td.small{color:#777;font-size:13px;white-space:nowrap}
+  .done{color:#999;text-decoration:line-through}
+  .empty{text-align:center;color:#777;padding:2rem 0}
+  @media(max-width:560px){
+    thead{display:none}
+    tr{display:flex;flex-wrap:wrap;gap:0 10px;border-bottom:1px solid #f0f0f0;padding:10px 0}
+    td,td.text{border:0;padding:0}
+    td.text{order:-1;font-size:15px}
+    td.no{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <a href="../index%20(1).html">← 대시보드로</a>
+  <h1>할 일·명언 저장 목록</h1>
+
+  <div class="box status">
+    <span id="status" role="status">서버에서 확인하는 중…</span>
+    <button onclick="load()">다시 확인</button>
+  </div>
+  <div class="box warn" id="local" hidden></div>
+
+  <div class="box">
+    <div class="bar" role="tablist">
+      <button role="tab" id="tab-todos" onclick="show('todos')">할 일</button>
+      <button role="tab" id="tab-quotes" onclick="show('quotes')">명언</button>
+      <input id="search" type="search" placeholder="검색" aria-label="검색" oninput="render()">
+    </div>
+    <div id="list"></div>
+  </div>
+  <p class="muted">서버에 저장된 내용만 나옵니다. 대시보드에서 삭제한 것은 서버에서도 지워져 여기에 남지 않습니다.</p>
+</div>
+
+<script>
+const sb = window.supabase
+  ? supabase.createClient('https://qhvkidvavuanncpbdsms.supabase.co', 'sb_publishable_he4sAb-KDjtrCnz6_KUfnw_qPGvuKXw') // 공개용 키
+  : null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = t => new Date(t).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+let data = null, view = location.hash === '#quotes' ? 'quotes' : 'todos', loadSeq = 0;
+
+function show(v) {
+  view = v;
+  history.replaceState(null, '', '#' + v);
+  render();
+}
+
+function render() {
+  for (const v of ['todos', 'quotes']) $('tab-' + v).setAttribute('aria-selected', v === view);
+  if (!data) { $('list').innerHTML = ''; return; }
+  $('tab-todos').textContent = `할 일 ${data.todos.length}`;
+  $('tab-quotes').textContent = `명언 ${data.quotes.length}`;
+  const kw = $('search').value.trim().toLowerCase();
+  const all = data[view];
+  const rows = all.map((r, i) => ({ ...r, no: all.length - i }))
+    .filter(r => (r.text + ' ' + (r.author || '')).toLowerCase().includes(kw));
+  if (!rows.length) {
+    $('list').innerHTML = `<p class="empty">${kw ? '찾는 내용이 없습니다' : view === 'todos' && !data.owner ? '공개한 할 일이 없습니다' : '저장된 내용이 없습니다'}</p>`;
+    return;
+  }
+  const todo = view === 'todos';
+  $('list').innerHTML = `<table>
+    <thead><tr><th>번호</th><th>내용</th>${todo ? '<th>상태</th><th>공개</th>' : '<th>출처 / 저자</th>'}<th>저장한 때</th></tr></thead>
+    <tbody>${rows.map(r => `<tr>
+      <td class="small no">${r.no}</td>
+      <td class="text${r.done ? ' done' : ''}">${esc(r.text)}</td>
+      ${todo ? `<td class="small">${r.done ? '완료' : '할 일'}</td><td class="small">${r.is_public ? '공개' : '비공개'}</td>` : `<td class="small" style="white-space:normal;min-width:110px">${esc(r.author)}</td>`}
+      <td class="small">${when(r.created_at)}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+// 예전 대시보드가 이 브라우저에만 적어 둔 내용이 남아 있는지 알려 준다
+function checkLocal() {
+  const count = key => { try { return JSON.parse(localStorage.getItem(key))?.length || 0; } catch { return 0; } };
+  const t = count('dash_todos'), q = count('dash_quotes');
+  $('local').hidden = !(t + q);
+  $('local').innerHTML = `아직 서버에 저장되지 않고 이 브라우저에만 있는 내용이 있습니다: 할 일 ${t}개, 명언 ${q}개. <a href="../index%20(1).html">대시보드를 열어 로그인</a>하면 서버로 옮겨집니다.`;
+}
+
+async function load() {
+  checkLocal();
+  if (!sb) { $('status').textContent = '저장 기능을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'; return; }
+  const seq = ++loadSeq;
+  $('status').textContent = '서버에서 확인하는 중…';
+  const { data: { session } } = await sb.auth.getSession();
+  const read = (table, cols) => sb.from(table).select(cols).order('created_at', { ascending: false }).order('id');
+  let todos = read('dashboard_todos', 'id,text,done,is_public,created_at');
+  if (!session) todos = todos.eq('is_public', true);
+  const [t, q] = await Promise.all([todos, read('dashboard_quotes', 'id,text,author,created_at')]);
+  if (seq !== loadSeq) return;
+  const error = t.error || q.error;
+  if (error) {
+    data = null;
+    $('status').textContent = '서버에서 불러오지 못했습니다: ' + error.message;
+  } else {
+    data = { owner: !!session, todos: t.data, quotes: q.data };
+    const time = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    $('status').innerHTML = session
+      ? `✅ 서버에 저장됨: 할 일 ${t.data.length}개, 명언 ${q.data.length}개 (${time} 확인)`
+      : `로그인하지 않아 공개된 것만 보입니다. <a href="../index%20(1).html">대시보드에서 로그인</a>하면 비공개 할 일도 보입니다.`;
+  }
+  render();
+}
+
+render();
+load();
+</script>
+</body>
+</html>
