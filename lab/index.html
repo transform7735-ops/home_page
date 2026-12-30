@@ -55,6 +55,9 @@
   th:last-child, td:last-child { padding-right:0; }
   .n { text-align:right; font-variant-numeric:tabular-nums; }
   details { margin-top:20px; } summary { cursor:pointer; font-size:14px; color:var(--muted); }
+  .menu { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:16px; }
+  .menu a { font-size:14px; text-decoration:none; border:1px solid var(--line); background:#fff; border-radius:99px; padding:6px 16px; }
+  .menu a:hover, .menu a:focus-visible { border-color:var(--ink); }
   [hidden] { display:none !important; }
   @media (max-width:640px) { header { padding:36px 0 24px; } .pair { grid-template-columns:1fr; gap:0; }
     .wrap { padding:0 16px 56px; } .card { padding:20px 18px; } }
@@ -68,6 +71,10 @@
     <p class="muted">감정대신 시스템을 적용하는 실험을 하고 있습니다.</p>
   </header>
   <div class="bar muted"><span id="msg" role="status"></span><span id="who"></span></div>
+  <!-- 주인 메뉴: 로그인한 뒤에만 보입니다. 연결한 문서는 주인 계정에서만 열립니다. -->
+  <nav id="menu" class="menu" aria-label="연구소 메뉴" hidden>
+    <a href="https://claude.ai/artifact/BeDgcj49j43igLBo32zBe7" target="_blank" rel="noopener">3년 로드맵 (2027–2029)</a>
+  </nav>
 
   <form id="login" class="card" hidden>
     <div class="row">
@@ -108,6 +115,7 @@ function applyAuth(session) {
   clearInterval(timer);
   $('login').hidden = !!user;
   $('room').hidden = !user;
+  $('menu').hidden = !user;
   $('room').innerHTML = '';
   $('password').value = '';
   $('who').innerHTML = user ? '<button class="link" id="reload">새로고침</button> <button class="link" id="out">로그아웃</button>' : '';
