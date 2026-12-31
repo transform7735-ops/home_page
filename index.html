@@ -26,6 +26,16 @@
   h1{font-family:var(--serif);font-weight:600;font-size:clamp(30px,5vw,42px);letter-spacing:-.01em;margin:.6rem 0 .4rem}
   .tagline{color:var(--sub);font-size:15px}
   .today{margin-top:1.2rem;font-size:13px;color:var(--faint)}
+  /* 우측 상단 명언: 넓은 화면은 제목 오른쪽, 좁은 화면은 제목 위 */
+  header{position:relative}
+  .maxim{position:absolute;top:1.6rem;right:1.8rem;width:250px;text-align:right}
+  .maxim.off{visibility:hidden}
+  .maxim[hidden]{display:none}
+  .maxim .q{font-family:var(--serif);font-size:14px;line-height:1.75;color:#3a3a3a;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
+  .maxim .by{font-size:12px;line-height:1.6;color:var(--sub);margin-top:.35rem;word-break:keep-all;overflow-wrap:anywhere}
+  .maxim button{font:inherit;font-size:12px;color:var(--sub);background:none;border:0;padding:.4rem 0;cursor:pointer}
+  .maxim button:hover{color:var(--ink);text-decoration:underline}
+  @media(max-width:960px){.maxim{position:static;width:auto;max-width:320px;min-height:132px;margin:-1.6rem 1.5rem 1.6rem auto}}
   nav{position:sticky;top:0;z-index:10;background:rgba(250,249,246,.92);backdrop-filter:blur(6px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
   nav .wrap{display:flex;gap:1.4rem;justify-content:center;flex-wrap:wrap;padding:.8rem 1.5rem}
   nav a{text-decoration:none;font-size:14px;color:var(--sub)}
@@ -98,6 +108,11 @@
 <body>
 
 <header>
+  <aside class="maxim off" id="maxim" aria-label="명언">
+    <p class="q" id="maximText"></p>
+    <p class="by" id="maximBy"></p>
+    <button type="button" id="maximNext">다른 명언</button>
+  </aside>
   <div class="wrap">
     <div class="mark">LARMAI HOME</div>
     <h1>라르마이의 서재</h1>
@@ -300,6 +315,27 @@ fetch(`${SB_URL}/rest/v1/diary_entries?select=id,title,entry_date&is_public=eq.t
       : '<p class="note">아직 공개한 일기가 없습니다.</p>';
   })
   .catch(() => { $('diaryList').innerHTML = '<p class="note">일기를 불러오지 못했습니다.</p>'; });
+
+/* 우측 상단 명언: 대시보드에 등록한 명언(dashboard_quotes) 가운데 무작위로 하나. 없거나 못 불러오면 숨긴다 */
+let maxims = [], maximIdx = -1;
+function nextMaxim() {
+  let i = Math.floor(Math.random() * maxims.length);
+  if (maxims.length > 1 && i === maximIdx) i = (i + 1) % maxims.length;
+  maximIdx = i;
+  $('maximText').textContent = maxims[i].text;
+  $('maximBy').textContent = maxims[i].author ? '— ' + maxims[i].author : '';
+}
+$('maximNext').onclick = nextMaxim;
+fetch(`${SB_URL}/rest/v1/dashboard_quotes?select=text,author`, { headers: { apikey: SB_KEY } })
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(rows => {
+    if (!rows.length) return Promise.reject();
+    maxims = rows;
+    nextMaxim();
+    $('maximNext').hidden = rows.length < 2;
+    $('maxim').classList.remove('off');
+  })
+  .catch(() => { $('maxim').hidden = true; });
 
 /* 방명록: 책 소감과 같은 comments 표에 post_id = 'guestbook' 으로 저장 */
 const GUEST_URL = `${SB_URL}/rest/v1/comments`;
