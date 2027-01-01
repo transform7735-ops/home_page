@@ -27,12 +27,25 @@
   button.link { background:none; border:0; color:var(--muted); padding:4px; text-decoration:underline; }
   button:disabled { opacity:.5; cursor:default; }
   input[type=email], input[type=password] { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; }
-  ul { list-style:none; margin:10px 0 0; padding:0; }
-  li { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--line); }
-  li .name { overflow-wrap:anywhere; }
-  li .acts { flex:none; }
-  canvas { display:block; width:100%; margin-top:14px; border:1px solid var(--line); }
+  #list { list-style:none; margin:10px 0 0; padding:0; }
+  #list li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 12px; padding:12px 0; border-top:1px solid var(--line); }
+  #list .name { overflow-wrap:anywhere; }
+  #list .acts { flex:none; margin-left:auto; }
+  #page { display:block; width:100%; margin-top:14px; border:1px solid var(--line); }
   #msg { min-height:24px; margin-top:14px; }
+  /* 바로 보기 화면 */
+  #viewer { width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; background:#ebe9e4; }
+  #viewer[open] { display:flex; flex-direction:column; }
+  #viewer .bar { flex:none; display:flex; align-items:center; gap:8px; padding:10px 16px; background:#fff; border-bottom:1px solid var(--line); }
+  #viewTitle { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #viewer .bar button { flex:none; }
+  #viewScroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:16px; }
+  #viewNote { text-align:center; }
+  #viewBody { max-width:1100px; margin:0 auto; }
+  #viewBody > img { display:block; max-width:100%; margin:0 auto; background:#fff; }
+  #viewBody > pre { margin:0; padding:22px; background:#fff; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }
+  #viewBody .docx-wrapper { background:none; padding:0; }
+  #viewBody .docx-wrapper > section.docx { box-shadow:none; margin-bottom:16px; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -78,10 +91,23 @@
   </main>
 </div>
 
+<dialog id="viewer" aria-labelledby="viewTitle">
+  <div class="bar">
+    <span id="viewTitle"></span>
+    <button class="ghost" id="viewSave">내려받기</button>
+    <button id="viewClose">닫기</button>
+  </div>
+  <div id="viewScroll">
+    <div id="viewNote" class="muted" role="status"></div>
+    <div id="viewBody"></div>
+  </div>
+</dialog>
+
 <script>
 const SUPABASE_URL = 'https://qhvkidvavuanncpbdsms.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_he4sAb-KDjtrCnz6_KUfnw_qPGvuKXw'; // 공개용 키(브라우저에 노출돼도 되는 키)
-const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
+const CDN = 'https://cdn.jsdelivr.net/npm/';
+const PDFJS = CDN + 'pdfjs-dist@6.5.438/';
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const bucket = sb.storage.from('study');
@@ -102,6 +128,9 @@ function decodeName(key) {
   } catch { return key; }
 }
 const isPdf = name => /\.pdf$/i.test(name);
+/* 화면에서 바로 볼 수 있는 종류 (그 밖의 파일은 내려받기만) */
+const VIEWABLE = { image: /\.(jpe?g|png|gif|webp|bmp|avif|svg)$/i, docx: /\.docx$/i, pptx: /\.pptx$/i, text: /\.(txt|md|csv)$/i };
+const viewKind = name => Object.keys(VIEWABLE).find(k => VIEWABLE[k].test(name));
 const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
 function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 
@@ -129,6 +158,7 @@ function applyAuth(session) {
   const next = session?.user || null;
   if (next && user && next.id === user.id) return;
   user = next; items = []; pdf = pdfItem = null;
+  if ($('viewer').open) $('viewer').close();
   $('login').hidden = !!user;
   $('room').hidden = !user;
   $('daily').hidden = true;
@@ -144,7 +174,8 @@ async function load() {
   items = data.filter(o => o.id).map(o => ({ key: user.id + '/' + o.name, name: decodeName(o.name), size: o.metadata?.size || 0 }));
   $('list').innerHTML = items.length ? items.map((it, i) => `
     <li><div><div class="name">${esc(it.name)}</div><div class="muted">${size(it.size)}</div></div>
-      <div class="acts"><button class="ghost" data-open="${i}">${isPdf(it.name) ? '열기' : '내려받기'}</button>
+      <div class="acts">${viewKind(it.name) ? `<button class="ghost" data-view="${i}">바로 보기</button>` : ''}
+      <button class="ghost" data-open="${i}">${isPdf(it.name) ? '열기' : '내려받기'}</button>
       <button class="link" data-del="${i}">삭제</button></div></li>`).join('')
     : '<li class="muted">아직 올린 자료가 없습니다. "파일 올리기"를 눌러 주세요.</li>';
   showDaily();
@@ -158,8 +189,9 @@ async function tempUrl(it, download) {
 }
 
 $('list').onclick = async e => {
-  const { open, del } = e.target.dataset;
+  const { view, open, del } = e.target.dataset;
   try {
+    if (view) openViewer(items[view]);
     if (open) location.href = await tempUrl(items[open], !isPdf(items[open].name));
     if (del) {
       const it = items[del];
@@ -171,6 +203,97 @@ $('list').onclick = async e => {
     }
   } catch (err) { say('처리하지 못했습니다: ' + err.message); }
 };
+
+/* 바로 보기: 파일을 이 브라우저 안에서만 풀어 그립니다. 외부 문서 보기 서비스로 보내지 않습니다. */
+let viewItem = null, viewUrl = null, viewPptx = null;
+const loadScript = src => new Promise((ok, no) => {
+  const el = document.createElement('script');
+  el.src = src; el.onload = ok; el.onerror = () => no(new Error('보기 도구를 불러오지 못했습니다'));
+  document.head.append(el);
+});
+
+async function openViewer(it) {
+  const body = $('viewBody'), current = () => viewItem === it;
+  viewItem = it;
+  $('viewTitle').textContent = it.name;
+  $('viewNote').textContent = '여는 중…';
+  $('viewer').showModal();
+  history.pushState({ viewer: true }, '');   // 휴대전화의 '뒤로'로도 닫히게
+  try {
+    const { data: blob, error } = await bucket.download(it.key);
+    if (error) throw error;
+    if (!current()) return;
+    await RENDER[viewKind(it.name)](blob, body, current);
+    if (current()) $('viewNote').textContent = '';
+  } catch (err) {
+    if (!current()) return;
+    console.error(err);
+    body.replaceChildren();
+    $('viewNote').textContent = '화면에 표시하지 못했습니다. 위의 "내려받기"로 열어 주세요.';
+  }
+}
+
+const RENDER = {
+  async image(blob, body) {
+    const img = new Image();
+    img.alt = viewItem.name;
+    img.src = viewUrl = URL.createObjectURL(blob);
+    await img.decode();
+    body.append(img);
+  },
+  async text(blob, body) {
+    const buf = await blob.arrayBuffer(), pre = document.createElement('pre');
+    try { pre.textContent = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch { pre.textContent = new TextDecoder('euc-kr').decode(buf); }   // 옛 한글 메모장 파일
+    body.append(pre);
+  },
+  async docx(blob, body, current) {
+    if (!window.JSZip) await loadScript(CDN + 'jszip@3.10.2/dist/jszip.min.js');
+    if (!window.docx) await loadScript(CDN + 'docx-preview@0.4.1/dist/docx-preview.min.js');
+    if (!current()) return;
+    const box = document.createElement('div');
+    await docx.renderAsync(blob, box, box, { ignoreLastRenderedPageBreak: false, renderAltChunks: false });
+    if (!current()) return;
+    box.querySelectorAll('a[href]:not([href^="#"])').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+    body.append(box);
+    fitDocx();
+  },
+  async pptx(blob, body, current) {
+    const { PptxViewer, RECOMMENDED_ZIP_LIMITS } = await import(CDN + '@aiden0z/pptx-renderer@1.4.0/dist/aiden0z-pptx-renderer.browser.es.js');
+    if (!current()) return;
+    const box = document.createElement('div');
+    body.append(box);
+    const v = await PptxViewer.open(blob, box, { zipLimits: RECOMMENDED_ZIP_LIMITS, scrollContainer: $('viewScroll'),
+      externalMedia: 'block', pdfjs: false, lazySlides: true, lazyMedia: true, listOptions: { windowed: true } });
+    if (current()) viewPptx = v; else v.destroy();
+  }
+};
+
+/* 워드 쪽 너비가 화면보다 넓으면 화면에 맞게 줄입니다. */
+function fitDocx() {
+  const wrap = $('viewBody').querySelector('.docx-wrapper');
+  if (!wrap) return;
+  wrap.style.zoom = 1;
+  const widest = Math.max(...[...wrap.children].map(p => p.offsetWidth));
+  wrap.style.zoom = Math.min(1, $('viewBody').clientWidth / widest);
+}
+addEventListener('resize', fitDocx);
+
+$('viewClose').onclick = () => $('viewer').close();
+$('viewSave').onclick = async () => {
+  try { location.href = await tempUrl(viewItem, true); }
+  catch (err) { $('viewNote').textContent = '내려받지 못했습니다: ' + err.message; }
+};
+$('viewer').onclose = () => {
+  viewItem = null;
+  viewPptx?.destroy(); viewPptx = null;
+  if (viewUrl) URL.revokeObjectURL(viewUrl);
+  viewUrl = null;
+  $('viewBody').replaceChildren();
+  $('viewScroll').scrollTop = 0;
+  if (history.state?.viewer) history.back();
+};
+addEventListener('popstate', () => { if ($('viewer').open) $('viewer').close(); });
 
 $('pickBtn').onclick = () => $('files').click();
 $('files').onchange = async () => {
