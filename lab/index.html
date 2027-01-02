@@ -53,6 +53,18 @@
   .pics img { display:block; width:100%; border:1px solid var(--line); border-radius:8px; }
   .pics figcaption { display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-top:6px; overflow-wrap:anywhere; }
   .pics figcaption button { flex:none; }
+  #boardForm { display:grid; gap:10px; margin-top:16px; }
+  #boardForm input, #boardForm textarea { width:100%; font-size:16px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; }
+  #boardForm textarea { font-family:inherit; color:inherit; line-height:1.7; min-height:130px; resize:vertical; }
+  button.ghost { background:none; color:var(--ink); border-color:var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  .post { border-top:1px solid var(--line); margin-top:16px; }
+  .post > summary { padding-top:14px; color:var(--ink); font-size:16px; overflow-wrap:anywhere; }
+  .post > summary .muted { margin-left:6px; white-space:nowrap; }
+  .post .body { white-space:pre-wrap; overflow-wrap:anywhere; margin:10px 0; }
+  .files { list-style:none; margin:10px 0; padding:0; font-size:14px; }
+  .files li { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-top:1px solid #f1efea; }
+  .files span { overflow-wrap:anywhere; } .files div { flex:none; }
   .scroll { overflow-x:auto; }
   table { border-collapse:collapse; width:100%; font-size:14px; }
   th { font-weight:400; color:var(--muted); font-size:13px; text-align:left; }
@@ -90,6 +102,20 @@
     <p id="picMsg" class="muted" role="status"></p>
     <div id="picList" class="pics"></div>
   </section>
+  <section id="board" class="card" hidden>
+    <div class="row between"><h2>게시판</h2><button id="boardNew">글쓰기</button></div>
+    <form id="boardForm" hidden>
+      <input id="postTitle" maxlength="100" required placeholder="제목" aria-label="제목">
+      <textarea id="postBody" maxlength="20000" placeholder="내용 (파일만 올려도 됩니다)" aria-label="내용"></textarea>
+      <div><button type="button" class="ghost" id="filePick">파일 추가</button> <span class="muted">파일 하나에 50MB까지</span>
+        <input id="boardFiles" type="file" multiple hidden></div>
+      <ul id="fileList" class="files" style="margin:0"></ul>
+      <div class="row"><button id="postSave">저장</button><button type="button" class="link" id="postCancel">취소</button></div>
+    </form>
+    <p id="boardMsg" class="muted" role="status"></p>
+    <div id="boardList"></div>
+    <button id="boardMore" class="ghost" style="margin-top:18px" hidden>이전 글 더 보기</button>
+  </section>
 </div>
 
 <script>
@@ -125,12 +151,16 @@ function applyAuth(session) {
   say(user ? '불러오는 중…' : '주인 로그인');
   $('pics').hidden = !user;
   clearPics();
+  $('board').hidden = !user;
+  closeForm();
+  clearBoard();
   if (!user) return;
   $('out').onclick = () => sb.auth.signOut();
-  $('reload').onclick = () => { load(); loadPics(); };
+  $('reload').onclick = () => { load(); loadPics(); loadBoard(); };
   timer = setInterval(load, 5 * 60000);
   load();
   loadPics();
+  loadBoard();
 }
 
 /* 연구 그림: 자료실의 비공개 보관함(study) 안, 주인 폴더의 lab 칸에 둡니다. 주인만 읽고 쓸 수 있습니다. */
@@ -209,6 +239,153 @@ $('picList').onclick = async e => {
   const { data, error } = await bucket.remove([p.key]);
   if (error || !data.length) return picSay('삭제하지 못했습니다.' + (error ? ' ' + error.message : ''));
   loadPics('삭제했습니다.');
+};
+
+/* 게시판: 같은 비공개 보관함의 lab/board 아래, 글마다 폴더 하나에 글(post-시각.json)과 파일을 둡니다.
+   보관함은 덮어쓰기를 허용하지 않아, 고친 글은 새 글 파일로 저장하고 이전 것을 지웁니다. */
+const PAGE = 10, MAX_FILE = 50 * 1024 * 1024;
+const OPEN_TYPES = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf'];   // 브라우저에서 바로 볼 수 있는 파일
+const boardSay = t => { $('boardMsg').textContent = t || ''; };
+const boardDir = id => user.id + '/lab/board' + (id ? '/' + id : '');
+const fileSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+let posts = [], boardRun = 0, boardNext = 0, editing = null, kept = [], added = [], saving = false;
+
+function clearBoard() {
+  boardRun++;
+  posts = []; boardNext = 0;
+  $('boardList').innerHTML = '';
+  $('boardMore').hidden = true;
+  boardSay('');
+}
+
+async function readPost(id) {
+  const dir = boardDir(id), { data, error } = await bucket.list(dir, { limit: 1000 });
+  if (error) return { id, broken: true };
+  const keys = data.map(o => dir + '/' + o.name), last = keys.filter(k => /\/post-\d+\.json$/.test(k)).sort().at(-1);
+  const file = last && await bucket.download(last);
+  try { return { ...JSON.parse(await file.data.text()), id, keys }; } catch { return { id, keys, broken: true }; }
+}
+
+async function loadBoard(note) {
+  clearBoard();
+  boardSay('글을 불러오는 중…');
+  await morePosts(note);
+}
+
+async function morePosts(note) {
+  const run = boardRun;
+  $('boardMore').hidden = true;
+  const { data, error } = await bucket.list(boardDir(), { limit: PAGE + 1, offset: boardNext, sortBy: { column: 'name', order: 'desc' } });
+  if (run !== boardRun) return;
+  if (error) return boardSay('글을 불러오지 못했습니다: ' + error.message);
+  const ids = data.slice(0, PAGE).map(o => o.name), found = await Promise.all(ids.map(readPost));
+  if (run !== boardRun) return;
+  boardNext += ids.length;
+  posts.push(...found);
+  $('boardList').insertAdjacentHTML('beforeend', found.map(postHtml).join(''));
+  $('boardMore').hidden = data.length <= PAGE;
+  boardSay(note || (posts.length ? '' : '아직 쓴 글이 없습니다.'));
+}
+
+function postHtml(p) {
+  const del = `<button class="link" data-act="del">삭제</button>`;
+  if (p.broken) return `<details class="post" data-id="${esc(p.id)}"><summary>불러오지 못한 글</summary><p class="muted">새로고침해도 그대로면 저장이 끝나지 않은 글입니다.</p>${p.keys ? del : ''}</details>`;
+  return `<details class="post" data-id="${esc(p.id)}"><summary>${esc(p.title)} <span class="muted">${kst(new Date(p.created))}${p.files.length ? ' · 파일 ' + p.files.length + '개' : ''}</span></summary>
+    ${p.body ? `<p class="body">${esc(p.body)}</p>` : ''}
+    ${p.files.length ? `<ul class="files">${p.files.map((f, i) => `<li><span>${esc(f.name)} <span class="muted">${fileSize(f.size)}</span></span><div>${
+      OPEN_TYPES.includes(extOf(f.key)) ? `<button class="link" data-act="open" data-i="${i}">보기</button>` : ''}<button class="link" data-act="down" data-i="${i}">내려받기</button></div></li>`).join('')}</ul>` : ''}
+    <p class="muted">${p.updated ? '고친 시각 ' + kst(new Date(p.updated)) + ' ' : ''}<button class="link" data-act="edit">고치기</button>${del}</p></details>`;
+}
+
+function openForm(p) {
+  editing = p; kept = p ? [...p.files] : []; added = [];
+  $('postTitle').value = p ? p.title : '';
+  $('postBody').value = p ? p.body : '';
+  $('boardForm').hidden = false; $('boardNew').hidden = true;
+  drawFiles(); boardSay('');
+  $('boardForm').scrollIntoView({ block: 'nearest' });
+  $('postTitle').focus();
+}
+function closeForm() {
+  editing = null; kept = []; added = [];
+  $('boardForm').reset(); $('fileList').innerHTML = '';
+  $('boardForm').hidden = true; $('boardNew').hidden = false;
+}
+function drawFiles() {
+  $('fileList').innerHTML = [...kept, ...added].map((f, i) => `<li><span>${esc(f.name)} <span class="muted">${fileSize(f.size)}</span></span><div><button type="button" class="link" data-drop="${i}">빼기</button></div></li>`).join('');
+}
+const formUsed = () => !$('boardForm').hidden && ($('postTitle').value || $('postBody').value || added.length);
+
+$('boardNew').onclick = () => openForm(null);
+$('postCancel').onclick = () => { if (!saving && (!formUsed() || confirm('쓰던 글을 닫을까요? 저장하지 않은 내용은 사라집니다.'))) { closeForm(); boardSay(''); } };
+$('boardMore').onclick = () => morePosts();
+$('filePick').onclick = () => $('boardFiles').click();
+$('boardFiles').onchange = () => {
+  const files = [...$('boardFiles').files], big = files.filter(f => f.size > MAX_FILE);
+  $('boardFiles').value = '';
+  added.push(...files.filter(f => f.size <= MAX_FILE));
+  if (files.length && !$('postTitle').value) $('postTitle').value = files[0].name.normalize('NFC').replace(/\.[^.]+$/, '').slice(0, 100);
+  drawFiles();
+  boardSay(big.length ? '50MB가 넘어 넣지 못한 파일: ' + big.map(f => f.name).join(', ') : '');
+};
+$('fileList').onclick = e => {
+  const i = e.target.dataset.drop;
+  if (i === undefined || saving) return;
+  if (i < kept.length) kept.splice(i, 1); else added.splice(i - kept.length, 1);
+  drawFiles();
+};
+
+$('boardForm').onsubmit = async e => {
+  e.preventDefault();
+  const title = $('postTitle').value.trim(), body = $('postBody').value.trim(), old = editing, asked = user;
+  if (saving) return;
+  if (!title) return boardSay('제목을 적어 주세요.');
+  saving = true;
+  const controls = [...$('boardForm').elements]; controls.forEach(c => { c.disabled = true; });
+  const now = Date.now(), id = old ? old.id : String(now), dir = boardDir(id), files = [...kept], sent = [], adding = [...added];
+  let problem = '';
+  for (const [i, f] of adding.entries()) {
+    boardSay(`파일 올리는 중 ${i + 1}/${adding.length}: ${f.name}`);
+    const key = `${dir}/file-${now}-${i}.${(extOf(f.name) || 'bin').slice(0, 10)}`;
+    const { error } = await bucket.upload(key, f, { contentType: f.type || 'application/octet-stream' });
+    if (error) { problem = `${f.name}: ${error.message}`; break; }
+    sent.push(key);
+    files.push({ key, name: f.name.normalize('NFC'), size: f.size });
+  }
+  if (!problem) {
+    boardSay('글을 저장하는 중…');
+    const post = { title, body, created: old ? old.created : now, updated: old ? now : null, files };
+    const { error } = await bucket.upload(`${dir}/post-${now}.json`, new Blob([JSON.stringify(post)], { type: 'application/json' }), { contentType: 'application/json' });
+    if (error) problem = error.message;
+  }
+  // 실패하면 방금 올린 파일을, 성공하면 쓰지 않게 된 이전 글과 뺀 파일을 지웁니다
+  const unused = problem ? sent : old ? old.keys.filter(k => !files.some(f => f.key === k)) : [];
+  if (unused.length) await bucket.remove(unused);
+  saving = false;
+  controls.forEach(c => { c.disabled = false; });
+  if (user !== asked) return;
+  if (problem) return boardSay('저장하지 못했습니다. 쓴 내용은 그대로 있습니다. ' + problem);
+  closeForm();
+  await loadBoard('저장했습니다.');
+  const shown = $('boardList').querySelector(`[data-id="${id}"]`); if (shown) shown.open = true;
+};
+
+$('boardList').onclick = async e => {
+  const { act, i } = e.target.dataset;
+  if (!act) return;
+  const p = posts.find(x => x.id === e.target.closest('.post').dataset.id);
+  if (act === 'edit') { if (!saving && (!formUsed() || confirm('쓰던 글을 닫고 이 글을 고칠까요?'))) openForm(p); return; }
+  if (act === 'del') {
+    if (saving || !confirm(`"${p.title || '불러오지 못한 글'}"을(를) 삭제할까요? 올린 파일도 함께 지워지며 되돌릴 수 없습니다.`)) return;
+    const { data, error } = await bucket.remove(p.keys);
+    if (error || !data.length) return boardSay('삭제하지 못했습니다.' + (error ? ' ' + error.message : ''));
+    if (editing && editing.id === p.id) closeForm();
+    return loadBoard('삭제했습니다.');
+  }
+  const f = p.files[i], tab = act === 'open' ? window.open('', '_blank') : null;   // 누른 순간 열어야 팝업으로 막히지 않습니다
+  const { data, error } = await bucket.createSignedUrl(f.key, 3600, act === 'down' ? { download: f.name } : undefined);
+  if (error) { if (tab) tab.close(); return boardSay('파일을 열지 못했습니다: ' + error.message); }
+  if (tab) { tab.opener = null; tab.location.href = data.signedUrl; } else location.href = data.signedUrl;
 };
 
 async function load() {
